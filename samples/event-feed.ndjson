@@ -1,0 +1,47 @@
+{"type":"contest","token":"e01","data":{"id":"demo","name":"中文滚榜演练赛","formal_name":"中文滚榜演练赛","start_time":"2026-06-06T09:00:00+08:00","duration":"5:00:00","scoreboard_freeze_duration":"1:00:00","penalty_time":20}}
+{"type":"state","token":"e02","data":{"started":"2026-06-06T09:00:00+08:00","frozen":"2026-06-06T13:00:00+08:00"}}
+{"type":"groups","token":"e03","data":{"id":"main","name":"正式参赛组"},"id":"main"}
+{"type":"languages","token":"e04","data":{"id":"cpp","name":"C++","extensions":["cpp"]},"id":"cpp"}
+{"type":"judgement-types","token":"e05","data":{"id":"AC","name":"通过","solved":true,"penalty":false},"id":"AC"}
+{"type":"judgement-types","token":"e06","data":{"id":"WA","name":"答案错误","solved":false,"penalty":true},"id":"WA"}
+{"type":"problems","token":"e07","data":{"id":"A","ordinal":0,"label":"A","name":"数据整理","color":"green","rgb":"#36BA7D","test_data_count":1},"id":"A"}
+{"type":"problems","token":"e08","data":{"id":"B","ordinal":1,"label":"B","name":"校园路径","color":"blue","rgb":"#4E83F0","test_data_count":1},"id":"B"}
+{"type":"problems","token":"e09","data":{"id":"C","ordinal":2,"label":"C","name":"跨校接力","color":"purple","rgb":"#AC79D1","test_data_count":1},"id":"C"}
+{"type":"organizations","token":"e10","data":{"id":"o1","name":"东川大学","formal_name":"东川大学","country":"CHN"},"id":"o1"}
+{"type":"teams","token":"e11","data":{"id":"t1","label":"1","name":"青岚","display_name":"青岚 · 东川大学","organization_id":"o1","group_ids":["main"]},"id":"t1"}
+{"type":"organizations","token":"e12","data":{"id":"o2","name":"海城理工大学","formal_name":"海城理工大学","country":"CHN"},"id":"o2"}
+{"type":"teams","token":"e13","data":{"id":"t2","label":"2","name":"逐光","display_name":"逐光 · 海城理工大学","organization_id":"o2","group_ids":["main"]},"id":"t2"}
+{"type":"organizations","token":"e14","data":{"id":"o3","name":"云岭大学","formal_name":"云岭大学","country":"CHN"},"id":"o3"}
+{"type":"teams","token":"e15","data":{"id":"t3","label":"3","name":"远舟","display_name":"远舟 · 云岭大学","organization_id":"o3","group_ids":["main"]},"id":"t3"}
+{"type":"organizations","token":"e16","data":{"id":"o4","name":"南湖科技大学","formal_name":"南湖科技大学","country":"CHN"},"id":"o4"}
+{"type":"teams","token":"e17","data":{"id":"t4","label":"4","name":"山海","display_name":"山海 · 南湖科技大学","organization_id":"o4","group_ids":["main"]},"id":"t4"}
+{"type":"submissions","token":"e18","data":{"id":"s1","team_id":"t1","problem_id":"A","language_id":"cpp","contest_time":"0:24:00","time":"2026-06-06T09:24:00+08:00"},"id":"s1"}
+{"type":"judgements","token":"e19","data":{"id":"j1","submission_id":"s1","judgement_type_id":"AC","start_contest_time":"0:24:01","end_contest_time":"0:24:02","start_time":"2026-06-06T09:24:01+08:00","end_time":"2026-06-06T09:24:02+08:00","current":true},"id":"j1"}
+{"type":"submissions","token":"e20","data":{"id":"s2","team_id":"t2","problem_id":"A","language_id":"cpp","contest_time":"0:34:00","time":"2026-06-06T09:34:00+08:00"},"id":"s2"}
+{"type":"judgements","token":"e21","data":{"id":"j2","submission_id":"s2","judgement_type_id":"WA","start_contest_time":"0:34:01","end_contest_time":"0:34:02","start_time":"2026-06-06T09:34:01+08:00","end_time":"2026-06-06T09:34:02+08:00","current":true},"id":"j2"}
+{"type":"submissions","token":"e22","data":{"id":"s3","team_id":"t2","problem_id":"A","language_id":"cpp","contest_time":"0:41:00","time":"2026-06-06T09:41:00+08:00"},"id":"s3"}
+{"type":"judgements","token":"e23","data":{"id":"j3","submission_id":"s3","judgement_type_id":"AC","start_contest_time":"0:41:01","end_contest_time":"0:41:02","start_time":"2026-06-06T09:41:01+08:00","end_time":"2026-06-06T09:41:02+08:00","current":true},"id":"j3"}
+{"type":"submissions","token":"e24","data":{"id":"s4","team_id":"t3","problem_id":"B","language_id":"cpp","contest_time":"0:53:00","time":"2026-06-06T09:53:00+08:00"},"id":"s4"}
+{"type":"judgements","token":"e25","data":{"id":"j4","submission_id":"s4","judgement_type_id":"AC","start_contest_time":"0:53:01","end_contest_time":"0:53:02","start_time":"2026-06-06T09:53:01+08:00","end_time":"2026-06-06T09:53:02+08:00","current":true},"id":"j4"}
+{"type":"submissions","token":"e26","data":{"id":"s5","team_id":"t1","problem_id":"B","language_id":"cpp","contest_time":"1:12:00","time":"2026-06-06T10:12:00+08:00"},"id":"s5"}
+{"type":"judgements","token":"e27","data":{"id":"j5","submission_id":"s5","judgement_type_id":"AC","start_contest_time":"1:12:01","end_contest_time":"1:12:02","start_time":"2026-06-06T10:12:01+08:00","end_time":"2026-06-06T10:12:02+08:00","current":true},"id":"j5"}
+{"type":"submissions","token":"e28","data":{"id":"s6","team_id":"t4","problem_id":"A","language_id":"cpp","contest_time":"1:57:00","time":"2026-06-06T10:57:00+08:00"},"id":"s6"}
+{"type":"judgements","token":"e29","data":{"id":"j6","submission_id":"s6","judgement_type_id":"WA","start_contest_time":"1:57:01","end_contest_time":"1:57:02","start_time":"2026-06-06T10:57:01+08:00","end_time":"2026-06-06T10:57:02+08:00","current":true},"id":"j6"}
+{"type":"submissions","token":"e30","data":{"id":"s7","team_id":"t4","problem_id":"A","language_id":"cpp","contest_time":"4:08:00","time":"2026-06-06T13:08:00+08:00"},"id":"s7"}
+{"type":"judgements","token":"e31","data":{"id":"j7","submission_id":"s7","judgement_type_id":"AC","start_contest_time":"4:08:01","end_contest_time":"4:08:02","start_time":"2026-06-06T13:08:01+08:00","end_time":"2026-06-06T13:08:02+08:00","current":true},"id":"j7"}
+{"type":"submissions","token":"e32","data":{"id":"s8","team_id":"t2","problem_id":"B","language_id":"cpp","contest_time":"4:11:00","time":"2026-06-06T13:11:00+08:00"},"id":"s8"}
+{"type":"judgements","token":"e33","data":{"id":"j8","submission_id":"s8","judgement_type_id":"AC","start_contest_time":"4:11:01","end_contest_time":"4:11:02","start_time":"2026-06-06T13:11:01+08:00","end_time":"2026-06-06T13:11:02+08:00","current":true},"id":"j8"}
+{"type":"submissions","token":"e34","data":{"id":"s9","team_id":"t3","problem_id":"A","language_id":"cpp","contest_time":"4:17:00","time":"2026-06-06T13:17:00+08:00"},"id":"s9"}
+{"type":"judgements","token":"e35","data":{"id":"j9","submission_id":"s9","judgement_type_id":"WA","start_contest_time":"4:17:01","end_contest_time":"4:17:02","start_time":"2026-06-06T13:17:01+08:00","end_time":"2026-06-06T13:17:02+08:00","current":true},"id":"j9"}
+{"type":"submissions","token":"e36","data":{"id":"s10","team_id":"t3","problem_id":"A","language_id":"cpp","contest_time":"4:21:00","time":"2026-06-06T13:21:00+08:00"},"id":"s10"}
+{"type":"judgements","token":"e37","data":{"id":"j10","submission_id":"s10","judgement_type_id":"AC","start_contest_time":"4:21:01","end_contest_time":"4:21:02","start_time":"2026-06-06T13:21:01+08:00","end_time":"2026-06-06T13:21:02+08:00","current":true},"id":"j10"}
+{"type":"submissions","token":"e38","data":{"id":"s11","team_id":"t4","problem_id":"C","language_id":"cpp","contest_time":"4:28:00","time":"2026-06-06T13:28:00+08:00"},"id":"s11"}
+{"type":"judgements","token":"e39","data":{"id":"j11","submission_id":"s11","judgement_type_id":"WA","start_contest_time":"4:28:01","end_contest_time":"4:28:02","start_time":"2026-06-06T13:28:01+08:00","end_time":"2026-06-06T13:28:02+08:00","current":true},"id":"j11"}
+{"type":"submissions","token":"e40","data":{"id":"s12","team_id":"t2","problem_id":"C","language_id":"cpp","contest_time":"4:35:00","time":"2026-06-06T13:35:00+08:00"},"id":"s12"}
+{"type":"judgements","token":"e41","data":{"id":"j12","submission_id":"s12","judgement_type_id":"AC","start_contest_time":"4:35:01","end_contest_time":"4:35:02","start_time":"2026-06-06T13:35:01+08:00","end_time":"2026-06-06T13:35:02+08:00","current":true},"id":"j12"}
+{"type":"submissions","token":"e42","data":{"id":"s13","team_id":"t1","problem_id":"C","language_id":"cpp","contest_time":"4:44:00","time":"2026-06-06T13:44:00+08:00"},"id":"s13"}
+{"type":"judgements","token":"e43","data":{"id":"j13","submission_id":"s13","judgement_type_id":"WA","start_contest_time":"4:44:01","end_contest_time":"4:44:02","start_time":"2026-06-06T13:44:01+08:00","end_time":"2026-06-06T13:44:02+08:00","current":true},"id":"j13"}
+{"type":"awards","token":"e44","data":{"id":"gold-medal","citation":"金牌","team_ids":["t2"],"display_mode":"detail"},"id":"gold-medal"}
+{"type":"awards","token":"e45","data":{"id":"silver-medal","citation":"银牌","team_ids":["t1"],"display_mode":"detail"},"id":"silver-medal"}
+{"type":"awards","token":"e46","data":{"id":"bronze-medal","citation":"铜牌","team_ids":["t3"],"display_mode":"detail"},"id":"bronze-medal"}
+{"type":"state","token":"e47","data":{"started":"2026-06-06T09:00:00+08:00","frozen":"2026-06-06T13:00:00+08:00","ended":"2026-06-06T14:00:00+08:00","finalized":"2026-06-06T14:02:00+08:00","end_of_updates":"2026-06-06T14:03:00+08:00"}}
