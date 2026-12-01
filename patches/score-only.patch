@@ -1,0 +1,138 @@
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java b/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java
+@@ -102,6 +102,7 @@
+ 	// which row to start single-stepping on
+ 	private int singleStepStartRow = -1;
+ 	private boolean calculateProjections;
++	private final boolean showAwardPresentations;
+ 
+ 	// map from all the teamIds getting an award to the list of awards they're getting
+ 	private Map<String, List<IAward>> awards = new HashMap<>();
+@@ -117,8 +118,13 @@
+ 	private List<PredeterminedStep> predeterminedSteps = new ArrayList<>();
+ 
+ 	public ResolverLogic(Contest contest, boolean calculateProjections) {
++		this(contest, calculateProjections, true);
++	}
++
++	public ResolverLogic(Contest contest, boolean calculateProjections, boolean showAwardPresentations) {
+ 		finalContest = filter(contest);
+ 		this.calculateProjections = calculateProjections;
++		this.showAwardPresentations = showAwardPresentations;
+ 
+ 		IResolveInfo resolveInfo = finalContest.getResolveInfo();
+ 		if (resolveInfo != null) {
+@@ -131,7 +137,7 @@
+ 			this.predeterminedSteps = new ArrayList<>(0);
+ 
+ 		// defaults to -2 (don't start single step automatically) if no medals exist
+-		if (this.singleStepStartRow < 0 && finalContest.getAwards().length > 0) {
++		if (showAwardPresentations && this.singleStepStartRow < 0 && finalContest.getAwards().length > 0) {
+ 			IAward[] awards2 = finalContest.getAwards();
+ 			for (IAward a : awards2) {
+ 				if (a.getAwardType() == IAward.MEDAL) {
+@@ -165,8 +171,8 @@
+ 		Trace.trace(Trace.INFO, "Resolving...");
+ 		long time = System.currentTimeMillis();
+ 
+-		// cache all the awards by team id
+-		IAward[] contestAwards = finalContest.getAwards();
++		// Keep awards on the contest for rank bands, and schedule them only for the ceremony.
++		IAward[] contestAwards = showAwardPresentations ? finalContest.getAwards() : new IAward[0];
+ 		AwardUtil.sortAwards(contest, contestAwards);
+ 		for (IAward award : contestAwards) {
+ 			String[] teamIds = award.getTeamIds();
+@@ -195,7 +201,10 @@
+ 				}
+ 			}
+ 		}
+-		Trace.trace(Trace.USER, contestAwards.length + " awards assigned");
++		if (showAwardPresentations)
++			Trace.trace(Trace.USER, contestAwards.length + " awards assigned");
++		else
++			Trace.trace(Trace.USER, "Scoreboard-only playback");
+ 
+ 		// revert to start of the freeze
+ 		contest = finalContest.clone(new FreezeFilter(finalContest));
+@@ -206,8 +215,10 @@
+ 		cleanOutlierSubmissions();
+ 
+ 		// set the initial state
+-		steps.add(new ResolverPresentation(ResolverPresentation.Presentations.SPLASH));
+-		steps.add(new PauseStep());
++		if (showAwardPresentations) {
++			steps.add(new ResolverPresentation(ResolverPresentation.Presentations.SPLASH));
++			steps.add(new PauseStep());
++		}
+ 		steps.add(new ResolverSelection());
+ 
+ 		Trace.trace(Trace.USER, "Resolving " + countUnjudgedSubmissions(contest) + " pending submissions out of the "
+@@ -216,17 +227,14 @@
+ 		// take our 'moving copy' to make changes without touching the initial contest
+ 		contest = contest.clone(false);
+ 
+-		// first click - show the scoreboard
++		// Show the top of the scoreboard before revealing submissions.
+ 		steps.add(new ResolverPresentation(ResolverPresentation.Presentations.SCOREBOARD).withScroll(true));
+ 		steps.add(new PauseStep());
+ 
+-		// second click - scroll down to bottom (so last team is at bottom of screen)
++		// Scroll down to the bottom before selecting the first team to resolve.
+ 		steps.add(new ResolverPresentation(ResolverPresentation.Presentations.SCOREBOARD).withScroll(false));
+ 		steps.add(new PauseStep());
+ 
+-		// third click - select the team or switch to judge queue
+-
+-		// fourth click and beyond: start resolving!
+ 		resolveEverything(startWithJudgeQueue);
+ 
+ 		ResolutionUtil.numberThePauses(steps);
+diff --git a/Resolver/src/org/icpc/tools/resolver/Resolver.java b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+--- a/Resolver/src/org/icpc/tools/resolver/Resolver.java
++++ b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+@@ -81,6 +81,7 @@
+ 	private String multiDisplayStr;
+ 	private boolean show_info;
+ 	private boolean judgeQueue;
++	private boolean scoreboardOnly;
+ 	private boolean test;
+ 	private boolean lightMode;
+ 	private int advanceLineRow;
+@@ -107,6 +108,8 @@
+ 		System.out.println("         If multiple groups are given, each is resolved separately");
+ 		System.out.println("     --judgeQueue");
+ 		System.out.println("         Start the resolution using a judge queue. Must have at least one list award");
++		System.out.println("     --scoreboardOnly");
++		System.out.println("         Show scoreboard playback without award presentations");
+ 		System.out.println("     --test");
+ 		System.out.println("         Test on an unfinished contest. Ignores (removes) all unjudged runs");
+ 		System.out.println("     --pause #");
+@@ -387,6 +390,9 @@
+ 				else
+ 					resolveInfo.setSingleStepRow(singleStepStartRow);
+ 			}
++		} else if ("--scoreboardOnly".equalsIgnoreCase(option)) {
++			ArgumentParser.expectNoOptions(option, options);
++			scoreboardOnly = true;
+ 		} else if ("--info".equalsIgnoreCase(option)) {
+ 			ArgumentParser.expectNoOptions(option, options);
+ 			// --info option: display extra commentary information visible only on the Presenter
+@@ -633,7 +639,7 @@
+ 				AwardUtil.createDefaultAwards(cc);
+ 			}
+ 
+-			ResolverLogic logic = new ResolverLogic(cc, show_info);
++			ResolverLogic logic = new ResolverLogic(cc, show_info, !scoreboardOnly);
+ 
+ 			long time = System.currentTimeMillis();
+ 			List<ResolutionStep> subSteps = logic.resolveFrom(judgeQueue);
+@@ -647,7 +653,7 @@
+ 				AwardUtil.createDefaultAwards(finalContest[con]);
+ 			}
+ 
+-			ResolverLogic logic = new ResolverLogic(finalContest[con], show_info);
++			ResolverLogic logic = new ResolverLogic(finalContest[con], show_info, !scoreboardOnly);
+ 
+ 			int showHour = -1;
+ 			if (showHour > 0) {

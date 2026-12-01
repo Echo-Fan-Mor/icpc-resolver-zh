@@ -41,7 +41,7 @@ final class EngineProcess {
     }
 
     enum RankBand {
-        MEDALS("奖牌分区"), SOLVED("过题数分区"), OFF("关闭");
+        MEDALS("奖牌分区"), SOLVED("过题数分区"), BOTH("奖牌＋过题数"), OFF("关闭");
 
         private final String label;
 
@@ -51,7 +51,19 @@ final class EngineProcess {
         public String toString() { return label; }
     }
 
-    record Projection(int display, double speed, boolean singleStep, ScoreboardStyle style, RankBand rankBand) { }
+    enum AwardDisplay {
+        CEREMONY("完整颁奖"), SCOREBOARD_ONLY("只滚榜");
+
+        private final String label;
+
+        AwardDisplay(String label) { this.label = label; }
+
+        @Override
+        public String toString() { return label; }
+    }
+
+    record Projection(int display, double speed, boolean singleStep, ScoreboardStyle style, RankBand rankBand,
+            AwardDisplay awardDisplay) { }
 
     private final Path appDirectory;
     private Path log;
@@ -136,6 +148,9 @@ final class EngineProcess {
                         Integer.toString(projection.display()), "--speed", Double.toString(projection.speed())));
                 if (projection.singleStep()) {
                     args.add("--singleStep");
+                }
+                if (projection.awardDisplay() == AwardDisplay.SCOREBOARD_ONLY) {
+                    args.add("--scoreboardOnly");
                 }
             }
         }
