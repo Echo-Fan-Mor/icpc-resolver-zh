@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -129,6 +130,8 @@ def build(upstream, workspace, app):
             destination.write_bytes(script.read_text(encoding="ascii").replace("\n", "\r\n").encode("ascii"))
         else:
             shutil.copy2(script, destination)
+            if script.suffix == ".command":
+                destination.chmod(destination.stat().st_mode | 0o111)
 
 
 def sha256(file):
@@ -178,16 +181,31 @@ def windows_archive(workspace, portable):
     return Path(shutil.make_archive(str(workspace / zip_name), "zip", workspace, package.name))
 
 
+def source_archive(workspace, tag):
+    name = f"ICPC-Resolver-ZH-{tag}"
+    staging = workspace / "source"
+    staging.mkdir()
+    archive = workspace / "source.tar"
+    run("git", "archive", "--format=tar", f"--prefix={name}/", "-o", archive, f"refs/tags/{tag}")
+    run("tar", "-xf", archive, "-C", staging)
+    # Repack with Python ZIP metadata to keep Chinese filenames readable in macOS unzip.
+    return Path(shutil.make_archive(str(workspace / f"{name}-source"), "zip", staging, name))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", type=Path, default=ROOT / "icpctools-upstream")
     parser.add_argument("--mac-app", action="store_true", help="在 macOS 上打包自带 Java 的 .app")
     parser.add_argument("--windows", action="store_true", help="打包 Windows x64 离线 ZIP，可在 macOS 上构建")
+    parser.add_argument("--source-archive", metavar="TAG", help="同时打包 Git 标签对应的完整源码 ZIP")
     options = parser.parse_args()
+    if options.source_archive and not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", options.source_archive):
+        parser.error("--source-archive 需要形如 v1.0.1 的 Git 标签")
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".build-", dir=dist) as temp:
         workspace = Path(temp).resolve()
+        source = source_archive(workspace, options.source_archive) if options.source_archive else None
         portable = workspace / "ICPC-Resolver-ZH"
         build(options.upstream.resolve(), workspace, portable)
         if options.mac_app:
@@ -213,6 +231,8 @@ def main():
                     backup.rename(app)
                 raise
         archive.replace(dist / archive.name)
+        if source is not None:
+            source.replace(dist / source.name)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 中文桌面启动器，以 ICPC Resolver `v2.7.1470` 为计分、揭榜和颁奖引擎。
 
 本项目采用 **vibe coding** 方式开发。
+
 ## 下载
 
 在 [GitHub Releases](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/latest) 下载 Windows x64 离线包或通用便携包。Windows 离线包内置 Java 和中文字体，解压后运行 `Start-Resolver.bat`。
@@ -48,15 +49,21 @@ Windows 使用独立投影屏幕时，按 `Win+P` 选择「扩展」，连接后
 
 ## 从源码构建
 
-需要 Git、Python 3、JDK 17 或更高版本。源码基线固定为 `202a278e61b850e0a9305c578e169efd62baf55b`。
+需要 Git、Python 3、JDK 17 或更高版本。完整源码随 GitHub 仓库和 Release 中的 `ICPC-Resolver-ZH-*-source.zip` 提供。滚榜引擎的上游源码基线固定为 `202a278e61b850e0a9305c578e169efd62baf55b`。
 
 ```sh
+git clone https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
+cd icpc-resolver-zh
 git clone --branch v2.7.1470 --depth 1 https://github.com/icpctools/icpctools.git icpctools-upstream
 python3 build.py
 ```
 
+已经解压源码包时，在解压目录执行最后两条命令即可。
+
 构建结果位于 `dist/`。在 macOS 上用 `python3 build.py --mac-app` 同时生成自带 Java 的 `.app`。编译阶段使用上游仓库随附的依赖，无需访问网络。
 
 `python3 build.py --windows` 可在 macOS、Linux 或 Windows 上生成 Windows x64 包。首次打包下载并校验 [Temurin 25.0.5.1+2 Windows x64](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5.1%2B2) 与 [Noto Sans CJK SC 2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)，缓存位于 `build/windows-deps/`。Java 与字体的许可证随包附带。
+
+发布时可加上 `--source-archive v1.0.1`，从对应的本地 Git 标签生成源码 ZIP。
 
 项目使用 [ICPC Software License](https://github.com/icpctools/icpctools/blob/v2.7.1470/LICENSE)，发布包包含许可证。上游源码、`patches/`、`translations/` 和 `src/` 可用于重建整个应用。
