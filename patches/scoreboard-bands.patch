@@ -1,0 +1,175 @@
+diff --git a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
+--- a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
++++ b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
+@@ -394,6 +394,10 @@
+ 		});
+ 	}
+ 
++	protected Color getTeamNameBackground(IStanding standing) {
++		return null;
++	}
++
+ 	/**
+ 	 * Draws the line on this presentation describing the specified team, including the team's
+ 	 * current rank, logo, name, number solved, and penalty points. Also draws a "white-box outline"
+@@ -446,16 +450,23 @@
+ 		if (s == null)
+ 			s = "";
+ 
+-		g.setColor(isLightMode() ? Color.BLACK : Color.WHITE);
+ 		g.setFont(rowFont);
+ 		fm = g.getFontMetrics();
+ 
+-		int xx = BORDER + fm.stringWidth("199 ") + (int) rowHeight;
++		int nameX = BORDER + fm.stringWidth("199 ") + (int) rowHeight;
++		String reserved = contest.getScoreboardType() == ScoreboardType.PASS_FAIL ? "199 9 9999 " : "199 9999.99 ";
++		int nameWidth = (int) (width - BORDER * 2 - fm.stringWidth(reserved) - rowHeight);
++		int nameY = 5;
++		Color nameBackground = getTeamNameBackground(standing);
++		if (nameBackground != null && nameWidth > 8) {
++			nameWidth -= 8;
++			nameY = 3;
++			g.setColor(nameBackground);
++			g.fillRoundRect(nameX - 4, 2, nameWidth + 8, (int) (rowHeight * 0.6f) - 2, 8, 8);
++		}
++		g.setColor(isLightMode() ? Color.BLACK : Color.WHITE);
+ 		TextHelper text = new TextHelper(g, s);
+-		if (contest.getScoreboardType() == ScoreboardType.PASS_FAIL)
+-			text.drawFit(xx, 5, (int) (width - BORDER * 2 - fm.stringWidth("199 9 9999 ") - rowHeight));
+-		else
+-			text.drawFit(xx, 5, (int) (width - BORDER * 2 - fm.stringWidth("199 9999.99 ") - rowHeight));
++		text.drawFit(nameX, nameY, nameWidth);
+ 
+ 		g.setColor(isLightMode() ? Color.BLACK : Color.WHITE);
+ 		g.setFont(rowItalicsFont);
+@@ -531,9 +542,7 @@
+ 						// add the number of submissions
+ 						s = r.getNumSubmissions() + "";
+ 						if (r.getContestTime() > 0)
+-							// add a dash, surrounded on both sides by a Unicode "HairSpace" (the thinnest
+-							// available), followed by the time of the submission
+-							s += "\u200A-\u200A" + ContestUtil.getTime(r.getContestTime());
++							s += "-" + ContestUtil.getTime(r.getContestTime());
+ 					} else {
+ 						// add the problem score
+ 						s = ContestUtil.formatScore(r.getScore());
+diff --git a/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+--- a/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
++++ b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+@@ -43,7 +43,8 @@
+ 	private static final Color PENDING = new Color(0xFFE9AE);
+ 
+ 	private final boolean boardStyle = "BOARD".equals(System.getProperty("resolver.zh.scoreboard"));
+-	private final String rankBand = System.getProperty("resolver.zh.rankBand", "OFF");
++	private final boolean medalBands;
++	private final boolean solvedBands;
+ 	private final int[] medals;
+ 	private final boolean hasUnofficial;
+ 
+@@ -60,6 +61,9 @@
+ 	private int padding;
+ 
+ 	ResolverScoreboardPresentation(IContest contest) {
++		String rankBand = System.getProperty("resolver.zh.rankBand", "OFF");
++		medalBands = "MEDALS".equals(rankBand) || "BOTH".equals(rankBand);
++		solvedBands = "SOLVED".equals(rankBand) || "BOTH".equals(rankBand);
+ 		// Keep only the sizes of the medal bands. Paint against the order of the live rows.
+ 		medals = AwardUtil.getMedalCounts(contest);
+ 		hasUnofficial = Arrays.stream(contest.getTeams()).anyMatch(team -> team.isUnofficial() && !contest.isTeamHidden(team));
+@@ -132,21 +136,16 @@
+ 		g.setFont(detailFont);
+ 		int legendY = mastheadHeight * 76 / 100;
+ 		int legendX = left;
+-		switch (rankBand) {
+-			case "MEDALS":
+-				if (medals[0] > 0)
+-					legendX = drawKey(g, legendX, legendY, GOLD, "金牌席位");
+-				if (medals[1] > 0)
+-					legendX = drawKey(g, legendX, legendY, SILVER, "银牌席位");
+-				if (medals[2] > 0)
+-					legendX = drawKey(g, legendX, legendY, BRONZE, "铜牌席位");
+-				break;
+-			case "SOLVED":
+-				legendX = drawKey(g, legendX, legendY, solvedBand(1), "同色同过题数");
+-				break;
+-			default:
+-				break;
+-		}
++		if (medalBands) {
++			if (medals[0] > 0)
++				legendX = drawKey(g, legendX, legendY, GOLD, "金牌席位");
++			if (medals[1] > 0)
++				legendX = drawKey(g, legendX, legendY, SILVER, "银牌席位");
++			if (medals[2] > 0)
++				legendX = drawKey(g, legendX, legendY, BRONZE, "铜牌席位");
++		}
++		if (solvedBands)
++			legendX = drawKey(g, legendX, legendY, solvedBand(1), "队名同色同过题数");
+ 		if (hasUnofficial)
+ 			legendX = drawKey(g, legendX, legendY, NEUTRAL, "★ 打星");
+ 		legendX = drawKey(g, legendX, legendY, FIRST, "首解");
+@@ -209,11 +208,11 @@
+ 	protected void drawScoreboardRow(Graphics2D g, IContest contest, ITeam team, int row) {
+ 		IStanding standing = contest.getStanding(team);
+ 		String rank = team.isUnofficial() ? "★" : Integer.toString(standing.getRank());
+-		Color band = rankColor(standing.getOfficialPosition(), standing.getNumSolved());
++		Color medal = medalColor(standing.getOfficialPosition());
+ 		if (!boardStyle) {
+ 			super.drawScoreboardRow(g, contest, team, row);
+-			if (band != null)
+-				drawClassicRank(g, rank, band);
++			if (medal != null)
++				drawClassicRank(g, rank, medal);
+ 			return;
+ 		}
+ 
+@@ -228,9 +227,13 @@
+ 		g.drawLine(left, h - 1, right - 1, h - 1);
+ 
+ 		int inset = Math.max(2, h / 9);
+-		if (!"OFF".equals(rankBand)) {
+-			g.setColor(band == null ? NEUTRAL : band);
++		if (medalBands) {
++			g.setColor(medal == null ? NEUTRAL : medal);
+ 			g.fillRoundRect(left + inset, inset, rankEnd - left - inset * 2, h - inset * 2, inset, inset);
++		}
++		if (solvedBands) {
++			g.setColor(solvedBand(standing.getNumSolved()));
++			g.fillRoundRect(rankEnd + inset, inset, teamEnd - rankEnd - inset * 2, h - inset * 2, inset, inset);
+ 		}
+ 		g.setColor(INK);
+ 		g.setFont(rowFont);
+@@ -365,15 +368,13 @@
+ 		return contest.getScoreboardType() == ScoreboardType.PASS_FAIL;
+ 	}
+ 
+-	private Color rankColor(int row, int solved) {
+-		if ("SOLVED".equals(rankBand))
+-			return solvedBand(solved);
+-		if ("MEDALS".equals(rankBand) && row >= 0) {
+-			if (row < medals[0])
++	private Color medalColor(int position) {
++		if (medalBands && position >= 0) {
++			if (position < medals[0])
+ 				return GOLD;
+-			if (row < medals[0] + medals[1])
++			if (position < medals[0] + medals[1])
+ 				return SILVER;
+-			if (row < medals[0] + medals[1] + medals[2])
++			if (position < medals[0] + medals[1] + medals[2])
+ 				return BRONZE;
+ 		}
+ 		return null;
+@@ -385,6 +386,12 @@
+ 		// Space consecutive solved counts around the hue circle, even for very large sets.
+ 		float hue = (0.56f + (solved - 1) * 0.382f) % 1f;
+ 		return Color.getHSBColor(hue, 0.26f + ((solved - 1) % 3) * 0.04f, 0.97f);
++	}
++
++	@Override
++	protected Color getTeamNameBackground(IStanding standing) {
++		// Classic keeps its white team name text.
++		return solvedBands ? solvedBand(standing.getNumSolved()).darker().darker() : null;
+ 	}
+ 
+ 	private void drawClassicRank(Graphics2D g, String rank, Color fill) {
