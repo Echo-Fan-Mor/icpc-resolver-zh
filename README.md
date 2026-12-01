@@ -2,6 +2,7 @@
 
 中文桌面启动器，以 ICPC Resolver `v2.7.1470` 为计分、揭榜和颁奖引擎。
 
+本项目采用 **vibe coding** 方式开发。
 ## 下载
 
 在 [GitHub Releases](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/latest) 下载 Windows x64 离线包或通用便携包。Windows 离线包内置 Java 和中文字体，解压后运行 `Start-Resolver.bat`。
