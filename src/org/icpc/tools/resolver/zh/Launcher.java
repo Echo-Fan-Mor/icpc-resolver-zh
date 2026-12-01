@@ -50,6 +50,7 @@ import javax.swing.UIManager;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.plaf.FontUIResource;
 
+import org.icpc.tools.resolver.zh.EngineProcess.AwardDisplay;
 import org.icpc.tools.resolver.zh.EngineProcess.Projection;
 import org.icpc.tools.resolver.zh.EngineProcess.RankBand;
 import org.icpc.tools.resolver.zh.EngineProcess.ScoreboardStyle;
@@ -72,6 +73,7 @@ public final class Launcher {
     private final JComboBox<String> fonts = new JComboBox<>();
     private final JComboBox<ScoreboardStyle> scoreboardStyle = new JComboBox<>(ScoreboardStyle.values());
     private final JComboBox<RankBand> rankBand = new JComboBox<>(RankBand.values());
+    private final JComboBox<AwardDisplay> awardDisplay = new JComboBox<>(AwardDisplay.values());
     private final JSpinner speed = new JSpinner(new SpinnerNumberModel(1.0, 0.25, 4.0, 0.25));
     private final JCheckBox singleStep = new JCheckBox("每次揭晓后停顿", true);
     private final JTextArea status = new JTextArea(2, 36);
@@ -104,6 +106,8 @@ public final class Launcher {
         this.bundledFont = bundledFont;
         source.getAccessibleContext().setAccessibleName("比赛数据路径");
         source.setToolTipText("可输入 Event Feed 文件或比赛包目录的路径");
+        rankBand.setToolTipText("奖牌底纹在名次列，过题数底纹在队名列。可同时显示。");
+        awardDisplay.setToolTipText("只滚榜会直接显示榜单，跳过颁奖页和队伍照片。");
         speed.setEditor(new JSpinner.NumberEditor(speed, "0.00"));
         singleStep.setOpaque(false);
 
@@ -237,7 +241,8 @@ public final class Launcher {
         row(fields, 2, "播放速度", speed, label("倍率", 13, Font.PLAIN, SECONDARY));
         row(fields, 3, "推进方式", singleStep, null);
         row(fields, 4, "投屏风格", scoreboardStyle, null);
-        row(fields, 5, "名次底纹", rankBand, null);
+        row(fields, 5, "榜单底纹", rankBand, null);
+        row(fields, 6, "颁奖展示", awardDisplay, null);
         displayCard.add(fields, BorderLayout.CENTER);
         body.add(displayCard);
         body.add(Box.createVerticalStrut(10));
@@ -419,7 +424,7 @@ public final class Launcher {
                 }
                 projection = new Projection(display.number(), ((Number) speed.getValue()).doubleValue(),
                         singleStep.isSelected(), (ScoreboardStyle) scoreboardStyle.getSelectedItem(),
-                        (RankBand) rankBand.getSelectedItem());
+                        (RankBand) rankBand.getSelectedItem(), (AwardDisplay) awardDisplay.getSelectedItem());
             }
             EngineProcess engine = new EngineProcess(appDirectory);
             String font = (String) fonts.getSelectedItem();
@@ -590,7 +595,7 @@ public final class Launcher {
 
     private void setBusy(boolean busy) {
         for (JComponent component : List.of(source, screens, fonts, speed, singleStep, scoreboardStyle, rankBand,
-                choose, demo, merge, refresh, check, awards, start)) {
+                awardDisplay, choose, demo, merge, refresh, check, awards, start)) {
             component.setEnabled(!busy);
         }
         avatars.setEnabled(!busy || downloadingAvatars);
