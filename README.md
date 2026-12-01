@@ -10,16 +10,19 @@
 
 ## 现场使用
 
-1. Windows 请完整解压 `ICPC-Resolver-ZH-2.7.1470-windows-x64.zip`，在解压后的目录双击 `Start-Resolver.bat`。该版本内置 Temurin Java 和 Noto Sans CJK SC 中文字体。macOS 可直接打开 `ICPC 滚榜.app`。通用便携版需要 Java 17 或更高版本，Windows 双击 `Start-Resolver.bat`，macOS 或桌面 Linux 运行 `./启动滚榜.command`。
+1. Windows 请完整解压 `ICPC-Resolver-ZH-2.7.1470-windows-x64.zip`，在解压后的目录双击 `Start-Resolver.bat`。该版本内置 Temurin Java 和 Noto Sans CJK SC 中文字体。通用便携版需要 Java 17 或更高版本，Windows 双击 `Start-Resolver.bat`，macOS 或桌面 Linux 运行 `./启动滚榜.command`。在 macOS 上自行构建的 `ICPC 滚榜.app` 可双击打开。
 2. 选择已经判题结束的 Event Feed（`.ndjson`、`.json` 或 `.xml`）或已解压的 Contest Package 目录。首次演练可点「载入示例」。
 3. 点「检查数据」确认比赛已完结。奖项可在「设置奖项」中编辑并另存，再在启动器选择另存后的文件。如需保留比赛包的校徽和照片，可将 `awards.json` 保存到原比赛包目录并继续选择该目录。
-4. 在「投屏设置」选择屏幕、风格和名次底纹，再点「开始滚榜」。投屏窗口中用空格或 `F` 推进，`B` 回退，`0` 重开，`+` / `-` 调速，`Ctrl+Q` 退出。
+4. 在「投屏设置」选择屏幕、风格、榜单底纹和颁奖展示，再点「开始滚榜」。投屏窗口中用空格或 `F` 推进，`B` 回退，`0` 重开，`+` / `-` 调速，`Ctrl+Q` 退出。
 
 「外榜（浅色）」把各题放在独立列，分别标示首解、通过、未通过和待揭晓。也可切回「经典」。
 
-- 「奖牌分区」按金、银、铜牌数量标出当前榜单的对应席位。奖项名额来自有效比赛数据或 Resolver 自动生成的奖项，底纹随当前排名移动。
-- 「过题数分区」让当前通过题数相同的队伍使用同一底色，揭晓和回退时实时更新。
-- 「关闭」移除左侧名次底纹。
+- 「奖牌分区」给名次数字加上金、银、铜牌席位底纹。奖项名额来自有效比赛数据或 Resolver 自动生成的奖项，底纹随当前排名移动。
+- 「过题数分区」给队名加上底纹。当前通过题数相同的队伍使用同一底色，揭晓和回退时实时更新。
+- 「奖牌＋过题数」同时显示名次列的奖牌底纹和队名列的过题数底纹。
+- 「关闭」关闭两种底纹。
+
+「颁奖展示」独立于「榜单底纹」。所有底纹选项都可搭配「只滚榜」。该模式直接进入榜单，揭晓时仍高亮当前队伍和题目，并跳过颁奖页、获奖名单和队伍照片。选择「完整颁奖」可按比赛的奖项设置展示颁奖环节。
 
 在奖项设置中可直接输入金、银、铜牌的数量，任一类可填 `0`。三类合计上限为当前可获奖队伍数。名次奖和分组奖也支持直接输入，分组展示的上限由所选分组决定。
 
@@ -64,6 +67,6 @@ python3 build.py
 
 `python3 build.py --windows` 可在 macOS、Linux 或 Windows 上生成 Windows x64 包。首次打包下载并校验 [Temurin 25.0.5.1+2 Windows x64](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5.1%2B2) 与 [Noto Sans CJK SC 2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)，缓存位于 `build/windows-deps/`。Java 与字体的许可证随包附带。
 
-发布时可加上 `--source-archive v1.0.1`，从对应的本地 Git 标签生成源码 ZIP。
+发布时可加上 `--source-archive v1.0.2`，从对应的本地 Git 标签生成源码 ZIP。
 
 项目使用 [ICPC Software License](https://github.com/icpctools/icpctools/blob/v2.7.1470/LICENSE)，发布包包含许可证。上游源码、`patches/`、`translations/` 和 `src/` 可用于重建整个应用。
