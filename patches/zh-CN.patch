@@ -1,0 +1,2194 @@
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/ContestConnectionDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/ContestConnectionDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/ContestConnectionDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/ContestConnectionDialog.java
+@@ -66,7 +66,7 @@
+ 	public int open() {
+ 		Shell parent = getParent();
+ 		Shell s = new Shell(parent, SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL | SWT.RESIZE);
+-		s.setText("Contest Connection");
++		s.setText("载入比赛");
+ 		s.setImage(parent.getImage());
+ 		createUI(s);
+ 
+@@ -140,7 +140,7 @@
+ 		composite.setLayout(layout);
+ 
+ 		Label label = new Label(composite, SWT.NONE);
+-		label.setText("Load a previous contest.");
++		label.setText("载入最近使用的比赛。");
+ 		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		label.setLayoutData(data);
+ 
+@@ -199,13 +199,13 @@
+ 		composite.setLayout(layout);
+ 
+ 		Label label = new Label(composite, SWT.NONE);
+-		label.setText("Connect to a remote Contest API.");
++		label.setText("连接远程 Contest API。");
+ 		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 2;
+ 		label.setLayoutData(data);
+ 
+ 		Label urlLabel = new Label(composite, SWT.NONE);
+-		urlLabel.setText("&URL:");
++		urlLabel.setText("地址(&U)：");
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.verticalIndent = 10;
+ 		urlLabel.setLayoutData(data);
+@@ -225,7 +225,7 @@
+ 		urlText.setText(prefs.get(PREF_URL, "https://cds/api/contests"));
+ 
+ 		Label userLabel = new Label(composite, SWT.NONE);
+-		userLabel.setText("Us&er:");
++		userLabel.setText("用户(&E)：");
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		userLabel.setLayoutData(data);
+ 
+@@ -242,7 +242,7 @@
+ 		userText.setText(prefs.get(PREF_USER, "admin"));
+ 
+ 		Label passLabel = new Label(composite, SWT.NONE);
+-		passLabel.setText("Pa&ssword:");
++		passLabel.setText("密码(&S)：");
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		passLabel.setLayoutData(data);
+ 
+@@ -269,13 +269,13 @@
+ 		composite.setLayout(layout);
+ 
+ 		Label label = new Label(composite, SWT.NONE);
+-		label.setText("Read contest data from a standalone event feed.");
++		label.setText("从本地 Event Feed 文件读取比赛数据。");
+ 		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 3;
+ 		label.setLayoutData(data);
+ 
+ 		Label fileLabel = new Label(composite, SWT.NONE);
+-		fileLabel.setText("&File:");
++		fileLabel.setText("文件(&F)：");
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.verticalIndent = 10;
+ 		fileLabel.setLayoutData(data);
+@@ -294,7 +294,7 @@
+ 		fileText.setText(prefs.get(PREF_FILE, "event-feed.ndjson"));
+ 
+ 		Button fileBrowse = new Button(composite, SWT.PUSH);
+-		fileBrowse.setText("&Browse...");
++		fileBrowse.setText("浏览(&B)…");
+ 		data = new GridData(SWT.END, SWT.CENTER, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(fileBrowse);
+ 		data.verticalIndent = 10;
+@@ -304,7 +304,7 @@
+ 			public void widgetSelected(SelectionEvent event) {
+ 				FileDialog dialog = new FileDialog(fileBrowse.getShell(), SWT.OPEN);
+ 				dialog.setFileName(fileText.getText());
+-				dialog.setText("Select JSON event feed");
++				dialog.setText("选择 Event Feed 文件");
+ 				dialog.setFilterExtensions(new String[] { "*.ndjson;*.json", "*.*" });
+ 				String f = dialog.open();
+ 				if (f != null) {
+@@ -324,13 +324,13 @@
+ 		composite.setLayout(layout);
+ 
+ 		Label label = new Label(composite, SWT.NONE);
+-		label.setText("Read contest data from a local contest package.");
++		label.setText("从本地比赛包读取比赛数据。");
+ 		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 3;
+ 		label.setLayoutData(data);
+ 
+ 		Label fileLabel = new Label(composite, SWT.NONE);
+-		fileLabel.setText("Pa&th:");
++		fileLabel.setText("目录(&T)：");
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.verticalIndent = 10;
+ 		fileLabel.setLayoutData(data);
+@@ -349,7 +349,7 @@
+ 		folderText.setText(prefs.get(PREF_FOLDER, ""));
+ 
+ 		Button folderBrowse = new Button(composite, SWT.PUSH);
+-		folderBrowse.setText("&Browse...");
++		folderBrowse.setText("浏览(&B)…");
+ 		data = new GridData(SWT.END, SWT.CENTER, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(folderBrowse);
+ 		data.verticalIndent = 10;
+@@ -358,7 +358,7 @@
+ 			@Override
+ 			public void widgetSelected(SelectionEvent event) {
+ 				DirectoryDialog dialog = new DirectoryDialog(folderBrowse.getShell());
+-				dialog.setText("Select Contest Package folder");
++				dialog.setText("选择比赛包目录");
+ 				String f = dialog.open();
+ 				if (f != null) {
+ 					folderText.setText(f);
+@@ -376,7 +376,7 @@
+ 		connectGroup.setLayout(layout);
+ 
+ 		Label label = new Label(connectGroup, SWT.NONE);
+-		label.setText("Select the method and details to load a contest.");
++		label.setText("选择载入比赛的方式。");
+ 		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 2;
+ 		label.setLayoutData(data);
+@@ -388,26 +388,26 @@
+ 		tabFolder.setLayoutData(data);
+ 
+ 		TabItem recentTab = new TabItem(tabFolder, SWT.NONE);
+-		recentTab.setText("Re&cent");
+-		recentTab.setToolTipText("Recent contests");
++		recentTab.setText("最近(&C)");
++		recentTab.setToolTipText("近期比赛");
+ 		recentTab.setControl(createRecentTab(tabFolder));
+ 		recentTab.setData(ConnectMethod.RECENT);
+ 
+ 		TabItem contestAPITab = new TabItem(tabFolder, SWT.NONE);
+-		contestAPITab.setText("Contest &API");
+-		contestAPITab.setToolTipText("Connect to a remote Contest API");
++		contestAPITab.setText("Contest API(&A)");
++		contestAPITab.setToolTipText("连接远程 Contest API");
+ 		contestAPITab.setControl(createContestAPITab(tabFolder));
+ 		contestAPITab.setData(ConnectMethod.CONTEST_API);
+ 
+ 		TabItem contestPackageTab = new TabItem(tabFolder, SWT.NONE);
+-		contestPackageTab.setText("Contest &Package");
+-		contestPackageTab.setToolTipText("Load a local Contest Package");
++		contestPackageTab.setText("比赛包(&P)");
++		contestPackageTab.setToolTipText("载入本地比赛包");
+ 		contestPackageTab.setControl(createContestPackageTab(tabFolder));
+ 		contestPackageTab.setData(ConnectMethod.CONTEST_PACKAGE);
+ 
+ 		TabItem eventFeedTab = new TabItem(tabFolder, SWT.NONE);
+-		eventFeedTab.setText("Event &Feed");
+-		eventFeedTab.setToolTipText("Load a local event feed");
++		eventFeedTab.setText("Event Feed(&F)");
++		eventFeedTab.setToolTipText("载入本地 Event Feed");
+ 		eventFeedTab.setControl(createEventFeedTab(tabFolder));
+ 		eventFeedTab.setData(ConnectMethod.EVENT_FEED);
+ 
+@@ -431,7 +431,7 @@
+ 		buttonBar.setLayout(layout);
+ 
+ 		connect = new Button(buttonBar, SWT.PUSH);
+-		connect.setText("&Load");
++		connect.setText("载入(&L)");
+ 		data = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(connect);
+ 		connect.setLayoutData(data);
+@@ -449,7 +449,7 @@
+ 		});
+ 
+ 		final Button cancel = new Button(buttonBar, SWT.PUSH);
+-		cancel.setText("Ca&ncel");
++		cancel.setText("取消(&N)");
+ 		data = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(cancel);
+ 		cancel.setLayoutData(data);
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java
+@@ -1,4 +1,7 @@
+ package org.icpc.tools.resolver.awards;
++
++import java.util.HashMap;
++import java.util.Map;
+ 
+ import org.eclipse.swt.SWT;
+ import org.eclipse.swt.events.SelectionAdapter;
+@@ -14,6 +17,7 @@
+ import org.eclipse.swt.widgets.Table;
+ import org.eclipse.swt.widgets.TableColumn;
+ import org.eclipse.swt.widgets.TableItem;
++import org.eclipse.swt.widgets.Text;
+ import org.icpc.tools.contest.model.IAward;
+ import org.icpc.tools.contest.model.IAward.AwardType;
+ import org.icpc.tools.contest.model.IStanding;
+@@ -25,6 +29,8 @@
+ 	private Contest contest;
+ 	private Contest previewContest;
+ 	private Table previewTable;
++	private Label validationMessage;
++	private Button applyButton;
+ 
+ 	private int rc;
+ 
+@@ -66,7 +72,59 @@
+ 
+ 	protected abstract void applyAwards(Contest aContest);
+ 
++	protected String validateAwardOptions() {
++		return null;
++	}
++
++	protected Text createCountField(Composite comp, String labelText, int initialCount) {
++		Label label = new Label(comp, SWT.NONE);
++		label.setText(labelText);
++		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
++
++		Text field = new Text(comp, SWT.BORDER | SWT.SINGLE);
++		field.setTextLimit(10);
++		field.setText(Integer.toString(initialCount));
++		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
++		data.widthHint = 80;
++		data.horizontalSpan = 2;
++		field.setLayoutData(data);
++		field.addVerifyListener(event -> event.doit = event.text.chars().allMatch(ch -> ch >= '0' && ch <= '9'));
++		field.addModifyListener(event -> updateAwards());
++		return field;
++	}
++
++	protected static int readCount(Text field) {
++		try {
++			return Integer.parseInt(field.getText());
++		} catch (NumberFormatException e) {
++			return -1;
++		}
++	}
++
++	protected Map<String, Integer> eligibleGroupSizes() {
++		Map<String, Integer> counts = new HashMap<>();
++		for (ITeam team : contest.getOrderedTeams()) {
++			String[] groups = team.getGroupIds();
++			if (groups != null) {
++				for (String group : groups)
++					counts.merge(group, 1, Integer::sum);
++			}
++		}
++		return counts;
++	}
++
+ 	protected void updateAwards() {
++		if (applyButton == null)
++			return;
++
++		String error = validateAwardOptions();
++		validationMessage.setText(error == null ? "" : error);
++		applyButton.setEnabled(error == null);
++		if (error != null) {
++			previewTable.removeAll();
++			return;
++		}
++
+ 		previewContest = contest.clone(true);
+ 
+ 		AwardType[] types = getAwardTypes();
+@@ -137,7 +195,7 @@
+ 
+ 		// preview
+ 		label = new Label(comp, SWT.NONE);
+-		label.setText("Award preview:");
++		label.setText("奖项预览：");
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 3;
+ 		data.verticalIndent = 10;
+@@ -152,12 +210,16 @@
+ 		previewTable.setHeaderVisible(true);
+ 		previewTable.setLinesVisible(true);
+ 
+-		createColumn("Rank", 45, SWT.RIGHT);
++		createColumn("名次", 45, SWT.RIGHT);
+ 		createColumn("#", 45, SWT.RIGHT);
+-		createColumn("Team", 250, SWT.LEFT);
+-		createColumn("Citation", 250, SWT.LEFT);
+-
+-		updateAwards();
++		createColumn("队伍", 250, SWT.LEFT);
++		createColumn("颁奖文案", 250, SWT.LEFT);
++
++		validationMessage = new Label(comp, SWT.NONE);
++		validationMessage.setForeground(comp.getDisplay().getSystemColor(SWT.COLOR_DARK_RED));
++		data = new GridData(SWT.FILL, SWT.CENTER, true, false);
++		data.horizontalSpan = 3;
++		validationMessage.setLayoutData(data);
+ 
+ 		// buttons
+ 		Composite buttonBar = new Composite(comp, SWT.NONE);
+@@ -171,13 +233,19 @@
+ 		buttonBar.setLayout(layout);
+ 
+ 		final Button apply = new Button(buttonBar, SWT.PUSH);
+-		apply.setText("&Apply");
++		applyButton = apply;
++		apply.setText("应用(&A)");
+ 		data = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(apply);
+ 		apply.setLayoutData(data);
+ 		apply.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+ 			public void widgetSelected(SelectionEvent event) {
++				String error = validateAwardOptions();
++				if (error != null) {
++					updateAwards();
++					return;
++				}
+ 				try {
+ 					rc = 0;
+ 					AwardType[] types = getAwardTypes();
+@@ -191,13 +259,13 @@
+ 					updatePreferences();
+ 					apply.getShell().dispose();
+ 				} catch (Exception e) {
+-					ErrorHandler.error("Error closing award dialog", e);
++					ErrorHandler.error("无法关闭奖项对话框", e);
+ 				}
+ 			}
+ 		});
+ 
+ 		final Button cancel = new Button(buttonBar, SWT.PUSH);
+-		cancel.setText("Ca&ncel");
++		cancel.setText("取消(&N)");
+ 		data = new GridData(SWT.RIGHT, SWT.CENTER, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(cancel);
+ 		cancel.setLayoutData(data);
+@@ -208,13 +276,14 @@
+ 					rc = 2;
+ 					cancel.getShell().dispose();
+ 				} catch (Exception e) {
+-					ErrorHandler.error("Error closing award dialog", e);
++					ErrorHandler.error("无法关闭奖项对话框", e);
+ 				}
+ 			}
+ 		});
+ 
+ 		apply.setFocus();
+ 		comp.getShell().setDefaultButton(apply);
++		updateAwards();
+ 	}
+ 
+ 	protected void updatePreferences() {
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/AddAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/AddAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/AddAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/AddAwardDialog.java
+@@ -47,7 +47,7 @@
+ 	public int open() {
+ 		Shell parent = getParent();
+ 		Shell s = new Shell(parent, SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL | SWT.RESIZE);
+-		s.setText("Add Award");
++		s.setText("添加奖项");
+ 		s.setImage(parent.getImage());
+ 		createUI(s);
+ 
+@@ -63,19 +63,19 @@
+ 		comp.setLayout(layout);
+ 
+ 		Label label = new Label(comp, SWT.NONE);
+-		label.setText("Team(s):");
++		label.setText("队伍：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		label = new Label(comp, SWT.NONE);
+ 		if (teams.length == 1)
+ 			label.setText(teams[0].getActualDisplayName());
+ 		else
+-			label.setText(teams.length + " teams");
++			label.setText(teams.length + " 支队伍");
+ 
+ 		label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, false, false));
+ 
+ 		Label typeLabel = new Label(comp, SWT.NONE);
+-		typeLabel.setText("Type:");
++		typeLabel.setText("类型：");
+ 		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		typeLabel.setLayoutData(data);
+ 
+@@ -83,27 +83,27 @@
+ 		List<String> awardNames = new ArrayList<>();
+ 		List<String> awardIds = new ArrayList<>();
+ 
+-		awardNames.add("Winner");
++		awardNames.add("冠军");
+ 		awardIds.add("winner");
+ 
+-		awardNames.add("Gold");
++		awardNames.add("金牌");
+ 		awardIds.add("gold-medal");
+-		awardNames.add("Silver");
++		awardNames.add("银牌");
+ 		awardIds.add("silver-medal");
+-		awardNames.add("Bronze");
++		awardNames.add("铜牌");
+ 		awardIds.add("bronze-medal");
+ 
+ 		for (IProblem p : contest.getProblems()) {
+-			awardNames.add("First to solve problem " + p.getLabel());
++			awardNames.add(p.getLabel() + " 题首解");
+ 			awardIds.add("first-to-solve-" + p.getId());
+ 		}
+ 
+ 		for (IGroup g : contest.getGroups()) {
+-			awardNames.add("Winner of group " + g.getName());
++			awardNames.add(g.getName() + "冠军");
+ 			awardIds.add("group-winner--" + g.getId());
+ 		}
+ 
+-		awardNames.add("Other");
++		awardNames.add("其他");
+ 		awardIds.add("id-" + Math.random());
+ 
+ 		final Combo typeCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+@@ -114,7 +114,7 @@
+ 		typeCombo.setLayoutData(data);
+ 
+ 		Label citationLabel = new Label(comp, SWT.NONE);
+-		citationLabel.setText("Citation:");
++		citationLabel.setText("颁奖文案：");
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		citationLabel.setLayoutData(data);
+ 
+@@ -124,8 +124,8 @@
+ 
+ 		// show
+ 		Combo mode = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+-		mode.setItems(new String[] { "Stop to show details", "Pause and move on", "Show as list", "Show as photos" });
+-		mode.setText("Show team picture and citation (after pausing in the resolver)");
++		mode.setItems(new String[] { "暂停并展示详情", "暂停高亮后继续", "显示为列表", "显示照片" });
++		mode.setText("暂停并展示队伍照片和颁奖文案");
+ 		data = new GridData(SWT.FILL, SWT.CENTER, true, false);
+ 		data.horizontalSpan = 3;
+ 		mode.setLayoutData(data);
+@@ -138,7 +138,7 @@
+ 
+ 		IAward old = contest.getAwardById(award.getId());
+ 		if (old != null)
+-			warning.setText("Warning: Award already assigned and will be removed from prior team(s)!");
++			warning.setText("此奖项已发放，继续将移除原获奖队伍。");
+ 		else
+ 			warning.setText("   ");
+ 
+@@ -154,7 +154,7 @@
+ 		buttonBar.setLayout(layout);
+ 
+ 		final Button apply = new Button(buttonBar, SWT.PUSH);
+-		apply.setText("O&k");
++		apply.setText("确定(&K)");
+ 		apply.setEnabled(false);
+ 		data = new GridData(SWT.RIGHT, SWT.BOTTOM, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(apply);
+@@ -168,7 +168,7 @@
+ 
+ 					applyAward();
+ 				} catch (Exception e) {
+-					ErrorHandler.error("Error closing award dialog", e);
++					ErrorHandler.error("无法关闭奖项对话框", e);
+ 				}
+ 			}
+ 		});
+@@ -182,7 +182,7 @@
+ 
+ 				IAward old2 = contest.getAwardById(award.getId());
+ 				if (old2 != null)
+-					warning.setText("Warning: Award already assigned and will be removed from prior team(s)!");
++					warning.setText("此奖项已发放，继续将移除原获奖队伍。");
+ 				else
+ 					warning.setText("");
+ 			}
+@@ -203,7 +203,7 @@
+ 		});
+ 
+ 		final Button cancel = new Button(buttonBar, SWT.PUSH);
+-		cancel.setText("Ca&ncel");
++		cancel.setText("取消(&N)");
+ 		data = new GridData(SWT.RIGHT, SWT.BOTTOM, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(cancel);
+ 		cancel.setLayoutData(data);
+@@ -214,7 +214,7 @@
+ 					rc = 2;
+ 					cancel.getShell().dispose();
+ 				} catch (Exception e) {
+-					ErrorHandler.error("Error closing award dialog", e);
++					ErrorHandler.error("无法关闭奖项对话框", e);
+ 				}
+ 			}
+ 		});
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java
+@@ -1,92 +1,56 @@
+ package org.icpc.tools.resolver.awards;
+ 
+-import org.eclipse.swt.SWT;
+-import org.eclipse.swt.events.SelectionAdapter;
+-import org.eclipse.swt.events.SelectionEvent;
+-import org.eclipse.swt.layout.GridData;
+-import org.eclipse.swt.widgets.Combo;
+ import org.eclipse.swt.widgets.Composite;
+-import org.eclipse.swt.widgets.Label;
+ import org.eclipse.swt.widgets.Shell;
++import org.eclipse.swt.widgets.Text;
+ import org.icpc.tools.contest.model.IAward;
+ import org.icpc.tools.contest.model.IAward.AwardType;
+ import org.icpc.tools.contest.model.internal.Contest;
+ import org.icpc.tools.contest.model.util.AwardUtil;
+ 
+ public class MedalAwardDialog extends AbstractAwardDialog {
+-	private int numGold = 4;
+-	private int numSilver = 4;
+-	private int numBronze = 4;
++	private final int eligibleTeams;
++	private Text gold;
++	private Text silver;
++	private Text bronze;
+ 
+ 	public MedalAwardDialog(Shell parent, Contest contest) {
+ 		super(parent, contest);
++		eligibleTeams = contest.getOrderedTeams().length;
+ 	}
+ 
+ 	@Override
+ 	protected String getTitle() {
+-		return "Medal Awards";
++		return "奖牌设置";
+ 	}
+ 
+ 	@Override
+ 	protected String getDescription() {
+-		return "Assign gold, silver, and bronze medals.";
++		return "设置金牌、银牌和铜牌数量，共有 " + eligibleTeams + " 支可获奖队伍。";
+ 	}
+ 
+ 	@Override
+ 	protected void createAwardUI(Composite comp) {
+-		Label label = new Label(comp, SWT.NONE);
+-		label.setText("Number of gold:");
+-		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
++		int goldDefault = Math.min(4, eligibleTeams);
++		int silverDefault = Math.min(4, eligibleTeams - goldDefault);
++		int bronzeDefault = Math.min(4, eligibleTeams - goldDefault - silverDefault);
++		gold = createCountField(comp, "金牌数量：", goldDefault);
++		silver = createCountField(comp, "银牌数量：", silverDefault);
++		bronze = createCountField(comp, "铜牌数量：", bronzeDefault);
++	}
+ 
+-		final Combo goldCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+-		goldCombo.setItems(new String[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" });
+-		goldCombo.select(4);
+-		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
+-		data.horizontalSpan = 2;
+-		goldCombo.setLayoutData(data);
+-		goldCombo.addSelectionListener(new SelectionAdapter() {
+-			@Override
+-			public void widgetSelected(SelectionEvent event) {
+-				numGold = goldCombo.getSelectionIndex();
+-				updateAwards();
+-			}
+-		});
+-
+-		label = new Label(comp, SWT.NONE);
+-		label.setText("Number of silver:");
+-		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+-
+-		final Combo silverCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+-		silverCombo.setItems(new String[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" });
+-		silverCombo.select(4);
+-		data = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
+-		data.horizontalSpan = 2;
+-		silverCombo.setLayoutData(data);
+-		silverCombo.addSelectionListener(new SelectionAdapter() {
+-			@Override
+-			public void widgetSelected(SelectionEvent event) {
+-				numSilver = silverCombo.getSelectionIndex();
+-				updateAwards();
+-			}
+-		});
+-
+-		label = new Label(comp, SWT.NONE);
+-		label.setText("Number of bronze:");
+-		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+-
+-		final Combo bronzeCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+-		bronzeCombo.setItems(new String[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" });
+-		bronzeCombo.select(4);
+-		data = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
+-		data.horizontalSpan = 2;
+-		bronzeCombo.setLayoutData(data);
+-		bronzeCombo.addSelectionListener(new SelectionAdapter() {
+-			@Override
+-			public void widgetSelected(SelectionEvent event) {
+-				numBronze = bronzeCombo.getSelectionIndex();
+-				updateAwards();
+-			}
+-		});
++	@Override
++	protected String validateAwardOptions() {
++		if (eligibleTeams == 0)
++			return "没有可获奖的队伍。";
++		int goldCount = readCount(gold);
++		int silverCount = readCount(silver);
++		int bronzeCount = readCount(bronze);
++		if (goldCount < 0 || silverCount < 0 || bronzeCount < 0)
++			return "请输入金、银、铜牌数量，可填 0。";
++		if ((long) goldCount + silverCount + bronzeCount > eligibleTeams)
++			return "奖牌总数最多为 " + eligibleTeams + "，请调整各奖牌数量。";
++		return null;
+ 	}
+ 
+ 	@Override
+@@ -96,6 +60,6 @@
+ 
+ 	@Override
+ 	protected void applyAwards(Contest aContest) {
+-		AwardUtil.createMedalAwards(aContest, numGold, numSilver, numBronze);
++		AwardUtil.createMedalAwards(aContest, readCount(gold), readCount(silver), readCount(bronze));
+ 	}
+ }
+\ No newline at end of file
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/FirstToSolveAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/FirstToSolveAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/FirstToSolveAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/FirstToSolveAwardDialog.java
+@@ -22,18 +22,18 @@
+ 
+ 	@Override
+ 	protected String getTitle() {
+-		return "First to Solve Awards";
++		return "首解奖项";
+ 	}
+ 
+ 	@Override
+ 	protected String getDescription() {
+-		return "Assign awards to the first teams to solve each problem.";
++		return "为每道题的首解队伍颁奖。";
+ 	}
+ 
+ 	@Override
+ 	protected void createAwardUI(Composite comp) {
+ 		final Button beforeFreezeButton = new Button(comp, SWT.CHECK);
+-		beforeFreezeButton.setText("Show team picture and citation for first-to-solve before freeze");
++		beforeFreezeButton.setText("展示封榜前首解队伍的照片和颁奖文案");
+ 		beforeFreezeButton.setSelection(true);
+ 		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 3;
+@@ -47,7 +47,7 @@
+ 		});
+ 
+ 		final Button afterFreezeButton = new Button(comp, SWT.CHECK);
+-		afterFreezeButton.setText("Show team picture and citation for first-to-solve after freeze");
++		afterFreezeButton.setText("展示封榜后首解队伍的照片和颁奖文案");
+ 		afterFreezeButton.setSelection(true);
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 3;
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/GroupHighlightAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/GroupHighlightAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/GroupHighlightAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/GroupHighlightAwardDialog.java
+@@ -1,7 +1,6 @@
+ package org.icpc.tools.resolver.awards;
+ 
+-import java.util.ArrayList;
+-import java.util.List;
++import java.util.Map;
+ 
+ import org.eclipse.swt.SWT;
+ import org.eclipse.swt.events.ModifyEvent;
+@@ -24,28 +23,30 @@
+ 
+ public class GroupHighlightAwardDialog extends AbstractAwardDialog {
+ 	protected String groupId;
+-	protected int numToHighlight = 1;
++	private final Map<String, Integer> groupSizes;
++	private Text count;
+ 	protected String citation = "Champions";
+ 	protected boolean showPicture;
+ 
+ 	public GroupHighlightAwardDialog(Shell parent, Contest contest) {
+ 		super(parent, contest);
++		groupSizes = eligibleGroupSizes();
+ 	}
+ 
+ 	@Override
+ 	protected String getTitle() {
+-		return "Highlight Group Awards";
++		return "分组展示奖项";
+ 	}
+ 
+ 	@Override
+ 	protected String getDescription() {
+-		return "Give awards to highlight the top X teams from a particular group";
++		return "展示指定分组内排名领先的队伍。";
+ 	}
+ 
+ 	@Override
+ 	protected void createAwardUI(Composite comp) {
+ 		Label label = new Label(comp, SWT.NONE);
+-		label.setText("Group to highlight:");
++		label.setText("展示分组：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		final Combo groupCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+@@ -65,34 +66,20 @@
+ 			@Override
+ 			public void widgetSelected(SelectionEvent event) {
+ 				groupId = groups[groupCombo.getSelectionIndex()].getId();
++				int maximum = groupSizes.getOrDefault(groupId, 0);
++				count.setEnabled(maximum > 0);
++				int value = Math.min(maximum, Math.max(1, readCount(count)));
++				count.setText(Integer.toString(value));
+ 				updateAwards();
+ 			}
+ 		});
+ 
+-		label = new Label(comp, SWT.NONE);
+-		label.setText("Teams to highlight:");
+-		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+-
+-		final Combo numCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+-		List<String> list = new ArrayList<>();
+-		for (int i = 1; i < 25; i++)
+-			list.add(i + "");
+-
+-		numCombo.setItems(list.toArray(new String[0]));
+-		numCombo.select(0);
+-		data = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
+-		data.horizontalSpan = 2;
+-		numCombo.setLayoutData(data);
+-		numCombo.addSelectionListener(new SelectionAdapter() {
+-			@Override
+-			public void widgetSelected(SelectionEvent event) {
+-				numToHighlight = numCombo.getSelectionIndex() + 1;
+-				updateAwards();
+-			}
+-		});
++		int maximum = groupSizes.getOrDefault(groupId, 0);
++		count = createCountField(comp, "展示队数：", Math.min(1, maximum));
++		count.setEnabled(maximum > 0);
+ 
+ 		label = new Label(comp, SWT.NONE);
+-		label.setText("Citation:");
++		label.setText("颁奖文案：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		final Text citationText = new Text(comp, SWT.BORDER);
+@@ -109,7 +96,7 @@
+ 		});
+ 
+ 		final Button showPictureButton = new Button(comp, SWT.CHECK);
+-		showPictureButton.setText("Show team picture and citation in resolver");
++		showPictureButton.setText("在滚榜时展示队伍照片和颁奖文案");
+ 		showPictureButton.setSelection(true);
+ 		data = new GridData(SWT.BEGINNING, SWT.CENTER, false, false);
+ 		data.horizontalSpan = 3;
+@@ -124,12 +111,21 @@
+ 	}
+ 
+ 	@Override
++	protected String validateAwardOptions() {
++		int maximum = groupSizes.getOrDefault(groupId, 0);
++		if (maximum == 0)
++			return "所选分组没有可展示的队伍。";
++		int value = readCount(count);
++		return value >= 1 && value <= maximum ? null : "请输入 1 到 " + maximum + " 之间的队伍数。";
++	}
++
++	@Override
+ 	protected AwardType[] getAwardTypes() {
+ 		return new AwardType[] { IAward.GROUP_HIGHLIGHT };
+ 	}
+ 
+ 	@Override
+ 	protected void applyAwards(Contest aContest) {
+-		AwardUtil.createGroupHighlightAwards(aContest, groupId, numToHighlight, citation, showPicture ? DisplayMode.DETAIL : null);
++		AwardUtil.createGroupHighlightAwards(aContest, groupId, readCount(count), citation, showPicture ? DisplayMode.DETAIL : null);
+ 	}
+ }
+\ No newline at end of file
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/ExistingAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/ExistingAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/ExistingAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/ExistingAwardDialog.java
+@@ -12,7 +12,6 @@
+ import org.eclipse.swt.widgets.Shell;
+ import org.icpc.tools.contest.model.IAward.AwardType;
+ import org.icpc.tools.contest.model.internal.Contest;
+-import org.icpc.tools.contest.model.util.AwardUtil;
+ 
+ public class ExistingAwardDialog extends Dialog {
+ 	protected Contest contest;
+@@ -29,7 +28,7 @@
+ 	public int open() {
+ 		Shell parent = getParent();
+ 		Shell s = new Shell(parent, SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL | SWT.RESIZE);
+-		s.setText("Existing Awards");
++		s.setText("已有奖项");
+ 		s.setImage(parent.getImage());
+ 		createUI(s);
+ 
+@@ -46,8 +45,9 @@
+ 		comp.setLayout(layout);
+ 
+ 		Label label = new Label(comp, SWT.NONE);
+-		label.setText("This contest already has " + AwardUtil.getAwardTypeNames(types) + " awards assigned.\n"
+-				+ "If you proceed the existing awards will be replaced.");
++		label.setText("比赛已设置以下奖项：" + java.util.Arrays.stream(types).map(SWTUtil::awardTypeName)
++				.collect(java.util.stream.Collectors.joining("、")) + "。\n"
++				+ "继续将替换现有奖项。");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		// buttons
+@@ -61,7 +61,7 @@
+ 		buttonBar.setLayout(layout);
+ 
+ 		final Button apply = new Button(buttonBar, SWT.PUSH);
+-		apply.setText("O&k");
++		apply.setText("确定(&K)");
+ 		data = new GridData(SWT.RIGHT, SWT.BOTTOM, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(apply);
+ 		apply.setLayoutData(data);
+@@ -78,7 +78,7 @@
+ 		});
+ 
+ 		final Button cancel = new Button(buttonBar, SWT.PUSH);
+-		cancel.setText("Ca&ncel");
++		cancel.setText("取消(&N)");
+ 		data = new GridData(SWT.RIGHT, SWT.BOTTOM, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(cancel);
+ 		cancel.setLayoutData(data);
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/EditAwardsDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/EditAwardsDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/EditAwardsDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/EditAwardsDialog.java
+@@ -69,7 +69,7 @@
+ 	public int open() {
+ 		Shell parent = getParent();
+ 		Shell s = new Shell(parent, SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL | SWT.RESIZE);
+-		s.setText("Edit Team Awards");
++		s.setText("编辑队伍奖项");
+ 		s.setImage(parent.getImage());
+ 		createUI(s);
+ 
+@@ -102,7 +102,7 @@
+ 		comp.setLayout(layout);
+ 
+ 		Label label = new Label(comp, SWT.NONE);
+-		label.setText("Team:");
++		label.setText("队伍：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		label = new Label(comp, SWT.NONE);
+@@ -110,7 +110,7 @@
+ 		label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, false, false));
+ 
+ 		label = new Label(comp, SWT.NONE);
+-		label.setText("Groups:");
++		label.setText("分组：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		label = new Label(comp, SWT.NONE);
+@@ -118,7 +118,7 @@
+ 		label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, false, false));
+ 
+ 		Group awardGroup = new Group(comp, SWT.NONE);
+-		awardGroup.setText("Awards");
++		awardGroup.setText("奖项");
+ 		GridData data = new GridData(SWT.FILL, SWT.FILL, true, true);
+ 		data.horizontalSpan = 2;
+ 		awardGroup.setLayoutData(data);
+@@ -136,7 +136,7 @@
+ 		awardTable.setLinesVisible(false);
+ 
+ 		remove = new Button(awardGroup, SWT.PUSH);
+-		remove.setText("Remove");
++		remove.setText("移除");
+ 		data = new GridData(SWT.FILL, SWT.BEGINNING, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(remove);
+ 		remove.setLayoutData(data);
+@@ -160,8 +160,8 @@
+ 		});
+ 
+ 		split = new Button(awardGroup, SWT.PUSH);
+-		split.setText("Split");
+-		split.setToolTipText("Split a shared award so that this team has their own copy");
++		split.setText("拆分");
++		split.setToolTipText("将共享奖项拆分为此队伍的独立奖项");
+ 		data = new GridData(SWT.FILL, SWT.BEGINNING, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(split);
+ 		split.setLayoutData(data);
+@@ -185,7 +185,7 @@
+ 
+ 		// citation
+ 		citationLabel = new Label(awardGroup, SWT.NONE);
+-		citationLabel.setText("Citation:");
++		citationLabel.setText("颁奖文案：");
+ 		citationLabel.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		citation = new Text(awardGroup, SWT.BORDER);
+@@ -203,12 +203,12 @@
+ 
+ 		// display mode
+ 		modeLabel = new Label(awardGroup, SWT.NONE);
+-		modeLabel.setText("Action:");
++		modeLabel.setText("展示方式：");
+ 		modeLabel.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		mode = new Combo(awardGroup, SWT.READ_ONLY);
+ 		mode.setItems(
+-				new String[] { "Stop to show details", "Pause and move on", "Show as list", "Show photos", "Ignore" });
++				new String[] { "暂停并展示详情", "暂停高亮后继续", "显示为列表", "显示照片", "跳过" });
+ 		data = new GridData(SWT.FILL, SWT.CENTER, true, false);
+ 		data.horizontalSpan = 2;
+ 		mode.setLayoutData(data);
+@@ -245,7 +245,7 @@
+ 		buttonBar.setLayout(layout);
+ 
+ 		final Button apply = new Button(buttonBar, SWT.PUSH);
+-		apply.setText("O&k");
++		apply.setText("确定(&K)");
+ 		data = new GridData(SWT.RIGHT, SWT.BOTTOM, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(apply);
+ 		apply.setLayoutData(data);
+@@ -258,13 +258,13 @@
+ 
+ 					applyAwards();
+ 				} catch (Exception e) {
+-					ErrorHandler.error("Error closing award dialog", e);
++					ErrorHandler.error("无法关闭奖项对话框", e);
+ 				}
+ 			}
+ 		});
+ 
+ 		final Button cancel = new Button(buttonBar, SWT.PUSH);
+-		cancel.setText("Ca&ncel");
++		cancel.setText("取消(&N)");
+ 		data = new GridData(SWT.RIGHT, SWT.BOTTOM, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(cancel);
+ 		cancel.setLayoutData(data);
+@@ -275,7 +275,7 @@
+ 					rc = 2;
+ 					cancel.getShell().dispose();
+ 				} catch (Exception e) {
+-					ErrorHandler.error("Error closing award dialog", e);
++					ErrorHandler.error("无法关闭奖项对话框", e);
+ 				}
+ 			}
+ 		});
+@@ -314,7 +314,7 @@
+ 
+ 		if (awards.isEmpty()) {
+ 			TableItem ti = new TableItem(awardTable, SWT.NONE);
+-			ti.setText("No awards");
++			ti.setText("无奖项");
+ 			ti.setGrayed(true);
+ 			awardTable.setEnabled(false);
+ 
+@@ -329,7 +329,7 @@
+ 		} else {
+ 			for (IAward a : awards) {
+ 				TableItem ti = new TableItem(awardTable, SWT.NONE);
+-				String name = a.getAwardType().getName();
++				String name = SWTUtil.awardTypeName(a.getAwardType());
+ 				if (a.getTeamIds() != null) {
+ 					if (a.getTeamIds().length == 2)
+ 						name += " (shared with 1 other team)";
+@@ -343,7 +343,7 @@
+ 			int size = awards.size();
+ 			String[] s = new String[size];
+ 			for (int i = 0; i < size; i++) {
+-				s[i] = awards.get(i).getAwardType().getName();
++				s[i] = SWTUtil.awardTypeName(awards.get(i).getAwardType());
+ 			}
+ 		}
+ 		split.setEnabled(false);
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java b/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
+@@ -49,6 +49,7 @@
+ import org.icpc.tools.contest.model.IStanding;
+ import org.icpc.tools.contest.model.ITeam;
+ import org.icpc.tools.contest.model.feed.ContestSource;
++import org.icpc.tools.contest.model.feed.DiskContestSource;
+ import org.icpc.tools.contest.model.feed.RESTContestSource;
+ import org.icpc.tools.contest.model.internal.Contest;
+ import org.icpc.tools.contest.model.util.AwardUtil;
+@@ -116,7 +117,7 @@
+ 
+ 			MessageBox dialog = new MessageBox(shell, SWT.ICON_WARNING | SWT.YES | SWT.NO);
+ 			dialog.setText(shell.getText());
+-			dialog.setMessage("There are unsaved awards. Are you sure you want to exit?");
++			dialog.setMessage("还有未保存的奖项，确定退出吗？");
+ 			event.doit = (dialog.open() == SWT.YES);
+ 		});
+ 	}
+@@ -133,35 +134,35 @@
+ 
+ 	private void createContestInfoUI(final Composite parent) {
+ 		Group contestGroup = new Group(parent, SWT.NONE);
+-		contestGroup.setText("Contest Information");
++		contestGroup.setText("比赛信息");
+ 		contestGroup.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, false));
+ 
+ 		GridLayout layout = new GridLayout(2, false);
+ 		contestGroup.setLayout(layout);
+ 
+ 		Label label = new Label(contestGroup, SWT.NONE);
+-		label.setText("Name:");
++		label.setText("名称：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		contestNameLabel = new Label(contestGroup, SWT.NONE);
+ 		contestNameLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+ 
+ 		label = new Label(contestGroup, SWT.NONE);
+-		label.setText("Start time:");
++		label.setText("开始时间：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		contestStartLabel = new Label(contestGroup, SWT.NONE);
+ 		contestStartLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+ 
+ 		label = new Label(contestGroup, SWT.NONE);
+-		label.setText("Duration:");
++		label.setText("比赛时长：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		contestLengthLabel = new Label(contestGroup, SWT.NONE);
+ 		contestLengthLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+ 
+ 		label = new Label(contestGroup, SWT.NONE);
+-		label.setText("Freeze duration:");
++		label.setText("封榜时长：");
+ 		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
+ 
+ 		contestFreezeLabel = new Label(contestGroup, SWT.NONE);
+@@ -170,7 +171,7 @@
+ 
+ 	private void createAwardUI(final Composite parent) {
+ 		Group awardGroup = new Group(parent, SWT.NONE);
+-		awardGroup.setText("Add Awards");
++		awardGroup.setText("添加奖项");
+ 		awardGroup.setLayoutData(new GridData(SWT.END, SWT.FILL, false, false));
+ 
+ 		GridLayout layout = new GridLayout(2, true);
+@@ -178,7 +179,7 @@
+ 
+ 		final Shell shell = awardGroup.getShell();
+ 
+-		rankAwards = SWTUtil.createButton(awardGroup, "Rank...");
++		rankAwards = SWTUtil.createButton(awardGroup, "名次…");
+ 		rankAwards.setEnabled(false);
+ 		rankAwards.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -187,7 +188,7 @@
+ 			}
+ 		});
+ 
+-		medalAwards = SWTUtil.createButton(awardGroup, "Medal...");
++		medalAwards = SWTUtil.createButton(awardGroup, "奖牌…");
+ 		medalAwards.setEnabled(false);
+ 		medalAwards.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -196,7 +197,7 @@
+ 			}
+ 		});
+ 
+-		groupAwards = SWTUtil.createButton(awardGroup, "Group...");
++		groupAwards = SWTUtil.createButton(awardGroup, "分组…");
+ 		groupAwards.setEnabled(false);
+ 		groupAwards.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -205,7 +206,7 @@
+ 			}
+ 		});
+ 
+-		groupHighlightAwards = SWTUtil.createButton(awardGroup, "Group Highlight...");
++		groupHighlightAwards = SWTUtil.createButton(awardGroup, "分组展示…");
+ 		groupHighlightAwards.setEnabled(false);
+ 		groupHighlightAwards.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -214,7 +215,7 @@
+ 			}
+ 		});
+ 
+-		ftsAwards = SWTUtil.createButton(awardGroup, "  First to Solve...  ");
++		ftsAwards = SWTUtil.createButton(awardGroup, "首解…");
+ 		ftsAwards.setEnabled(false);
+ 		ftsAwards.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -223,7 +224,7 @@
+ 			}
+ 		});
+ 
+-		templateAwards = SWTUtil.createButton(awardGroup, "Template...");
++		templateAwards = SWTUtil.createButton(awardGroup, "模板…");
+ 		templateAwards.setEnabled(false);
+ 		templateAwards.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -242,13 +243,13 @@
+ 
+ 	private void createOperationsUI(final Composite parent) {
+ 		Group opsGroup = new Group(parent, SWT.NONE);
+-		opsGroup.setText("Operations");
++		opsGroup.setText("操作");
+ 		opsGroup.setLayoutData(new GridData(SWT.END, SWT.FILL, false, false));
+ 
+ 		GridLayout layout = new GridLayout(1, true);
+ 		opsGroup.setLayout(layout);
+ 
+-		saveFeed = SWTUtil.createButton(opsGroup, "Save event feed...");
++		saveFeed = SWTUtil.createButton(opsGroup, "保存 Event Feed…");
+ 		saveFeed.setEnabled(false);
+ 		saveFeed.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -273,7 +274,7 @@
+ 			}
+ 		});
+ 
+-		saveAwards = SWTUtil.createButton(opsGroup, "Save awards.json...");
++		saveAwards = SWTUtil.createButton(opsGroup, "保存 awards.json…");
+ 		saveAwards.setEnabled(false);
+ 		saveAwards.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -298,7 +299,7 @@
+ 			}
+ 		});
+ 
+-		upload = SWTUtil.createButton(opsGroup, "Upload...");
++		upload = SWTUtil.createButton(opsGroup, "上传…");
+ 		upload.setEnabled(false);
+ 		upload.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -307,7 +308,7 @@
+ 				MessageBox dialog = new MessageBox(shell, SWT.ICON_WARNING | SWT.OK | SWT.CANCEL);
+ 				dialog.setText(shell.getText());
+ 				dialog.setMessage(
+-						"This will PUT all awards on the server, which may override previous award data. Are you sure?");
++						"上传会更新服务器上的全部奖项，可能覆盖已有奖项。确认上传吗？");
+ 				if (dialog.open() != SWT.OK)
+ 					return;
+ 
+@@ -338,7 +339,7 @@
+ 		Shell shell = teamTable.getShell();
+ 		MessageBox dialog = new MessageBox(shell, SWT.ICON_WARNING | SWT.OK | SWT.CANCEL);
+ 		dialog.setText(shell.getText());
+-		dialog.setMessage(f.getName() + " already exists and will be overwritten. Do you want to continue?");
++		dialog.setMessage(f.getName() + " 已存在。要覆盖该文件吗？");
+ 		return (dialog.open() == SWT.OK);
+ 	}
+ 
+@@ -368,7 +369,7 @@
+ 		this.contestSource = source;
+ 
+ 		try {
+-			final ProgressDialog dialog = new ProgressDialog(contestNameLabel.getShell(), "Loading event feed...");
++			final ProgressDialog dialog = new ProgressDialog(contestNameLabel.getShell(), "正在载入比赛数据…");
+ 			final Shell progressShell = dialog.open();
+ 
+ 			if (readThread != null)
+@@ -378,7 +379,7 @@
+ 				@Override
+ 				public void run() {
+ 					runAsync(() -> {
+-						contestNameLabel.setText("Connecting...");
++						contestNameLabel.setText("正在连接…");
+ 					});
+ 
+ 					contest = contestSource.loadContest((IContest contest2, IContestObject obj, Delta d) -> {
+@@ -388,7 +389,7 @@
+ 								if (name != null)
+ 									contestNameLabel.setText(name);
+ 								else
+-									contestNameLabel.setText("unknown");
++									contestNameLabel.setText("未知");
+ 								contestStartLabel.setText(ContestUtil.formatStartTime(contest2));
+ 								contestLengthLabel.setText(ContestUtil.formatDuration(contest2.getDuration()));
+ 								contestFreezeLabel.setText(ContestUtil.formatDuration(contest2.getFreezeDuration()));
+@@ -398,7 +399,7 @@
+ 
+ 					contestSource.waitForContest(10000);
+ 					if (!contest.isDoneUpdating())
+-						ErrorHandler.error("Warning: contest not done updating!");
++						ErrorHandler.error("比赛数据仍在更新，请确认已导出最终版本。");
+ 
+ 					cacheAwards();
+ 
+@@ -430,7 +431,7 @@
+ 			readThread.setDaemon(true);
+ 			readThread.start();
+ 		} catch (Exception e) {
+-			ErrorHandler.error("Error connecting to event feed", e);
++			ErrorHandler.error("无法读取比赛数据", e);
+ 		}
+ 	}
+ 
+@@ -598,7 +599,7 @@
+ 
+ 	private void createTeamUI(final Composite parent) {
+ 		Group problemGroup = new Group(parent, SWT.NONE);
+-		problemGroup.setText("Teams");
++		problemGroup.setText("队伍");
+ 		GridData data = new GridData(SWT.FILL, SWT.FILL, true, true);
+ 		data.horizontalSpan = 3;
+ 		problemGroup.setLayoutData(data);
+@@ -614,15 +615,15 @@
+ 		teamTable.setHeaderVisible(true);
+ 		teamTable.setLinesVisible(true);
+ 
+-		createColumn("Rank", 45, SWT.RIGHT, SORT_RANK);
+-		createColumn("Id", 45, SWT.RIGHT, SORT_TEAM_ID);
+-		createColumn("Team", 250, SWT.LEFT, SORT_TEAM);
+-		createColumn("Groups", 150, SWT.LEFT, SORT_GROUP);
+-		createColumn("Solved", 45, SWT.RIGHT, SORT_SOLVED);
+-		createColumn("Penalty", 45, SWT.RIGHT, SORT_PENALTY);
+-		createColumn("Awards", 175, SWT.LEFT, SORT_AWARDS);
+-
+-		final Button create = SWTUtil.createButton(problemGroup, "Add...");
++		createColumn("名次", 45, SWT.RIGHT, SORT_RANK);
++		createColumn("编号", 45, SWT.RIGHT, SORT_TEAM_ID);
++		createColumn("队伍", 250, SWT.LEFT, SORT_TEAM);
++		createColumn("分组", 150, SWT.LEFT, SORT_GROUP);
++		createColumn("解题", 45, SWT.RIGHT, SORT_SOLVED);
++		createColumn("罚时", 45, SWT.RIGHT, SORT_PENALTY);
++		createColumn("奖项", 175, SWT.LEFT, SORT_AWARDS);
++
++		final Button create = SWTUtil.createButton(problemGroup, "添加…");
+ 		create.setEnabled(false);
+ 		create.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -640,7 +641,7 @@
+ 			}
+ 		});
+ 
+-		final Button edit = SWTUtil.createButton(problemGroup, "Edit...");
++		final Button edit = SWTUtil.createButton(problemGroup, "编辑…");
+ 		edit.setEnabled(false);
+ 		edit.addSelectionListener(new SelectionAdapter() {
+ 			@Override
+@@ -714,7 +715,7 @@
+ 			System.exit(1);
+ 		}
+ 
+-		Display.setAppName("Award Utility");
++		Display.setAppName("ICPC 奖项设置");
+ 		if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Feature.ICON_IMAGE)) {
+ 			try {
+ 				BufferedImage image = ImageIO.read(AwardUI.class.getResourceAsStream("/images/resolverIcon.png"));
+@@ -725,9 +726,10 @@
+ 		}
+ 
+ 		Display display = new Display();
++		SWTUtil.installBundledFont(display);
+ 
+ 		final Shell shell = new Shell(display);
+-		shell.setText("Award Utility");
++		shell.setText("ICPC 奖项设置");
+ 		Image image = new Image(display, AwardUI.class.getResourceAsStream("/images/resolverIcon.png"));
+ 		display.asyncExec(() -> {
+ 			if (!shell.isDisposed())
+@@ -749,36 +751,44 @@
+ 			}
+ 		}
+ 
+-		ContestSource source = null;
++		ContestSource source;
+ 		try {
+-			ContestConnectionDialog cfd = new ContestConnectionDialog(shell);
+-			if (cfd.open() != 0)
+-				return;
+-
+-			source = cfd.getContestSource();
++			String localSource = System.getProperty("resolver.zh.source");
++			if (localSource != null) {
++				source = new DiskContestSource(new File(localSource));
++			} else {
++				ContestConnectionDialog cfd = new ContestConnectionDialog(shell);
++				if (cfd.open() != 0) {
++					image.dispose();
++					display.dispose();
++					return;
++				}
++				source = cfd.getContestSource();
++			}
+ 		} catch (Exception e) {
+-			ErrorHandler.error("Error connecting to contest", e);
++			ErrorHandler.error("无法载入比赛", e);
++			image.dispose();
++			display.dispose();
++			return;
+ 		}
+ 
+ 		AwardUI ui = new AwardUI(shell);
++		shell.open();
+ 		ui.connectToContest(source);
+-		ui.toString();
+-
+-		shell.open();
+ 
+ 		while (!shell.isDisposed()) {
+ 			if (!display.readAndDispatch())
+ 				display.sleep();
+ 		}
++		image.dispose();
+ 		display.dispose();
+-		image.dispose();
+ 	}
+ 
+ 	private static void showAbout(Shell shell) {
+ 		MessageBox dialog = new MessageBox(shell, SWT.ICON_INFORMATION | SWT.OK);
+-		dialog.setText("About " + shell.getText());
++		dialog.setText("关于 " + shell.getText());
+ 		Package pack = AwardUI.class.getPackage();
+-		dialog.setMessage(shell.getText() + " version " + getVersion(pack.getSpecificationVersion()) + " (build "
++		dialog.setMessage(shell.getText() + " 版本 " + getVersion(pack.getSpecificationVersion()) + "（构建 "
+ 				+ getVersion(pack.getImplementationVersion()) + ")");
+ 		dialog.open();
+ 	}
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java
+@@ -1,58 +1,44 @@
+ package org.icpc.tools.resolver.awards;
+ 
+-import org.eclipse.swt.SWT;
+-import org.eclipse.swt.events.SelectionAdapter;
+-import org.eclipse.swt.events.SelectionEvent;
+-import org.eclipse.swt.layout.GridData;
+-import org.eclipse.swt.widgets.Combo;
+ import org.eclipse.swt.widgets.Composite;
+-import org.eclipse.swt.widgets.Label;
+ import org.eclipse.swt.widgets.Shell;
++import org.eclipse.swt.widgets.Text;
+ import org.icpc.tools.contest.model.IAward;
+ import org.icpc.tools.contest.model.IAward.AwardType;
+ import org.icpc.tools.contest.model.internal.Contest;
+ import org.icpc.tools.contest.model.util.AwardUtil;
+ 
+ public class RankAwardDialog extends AbstractAwardDialog {
+-	protected int numAwards = 1;
++	private final int maximum;
++	private Text count;
+ 
+ 	public RankAwardDialog(Shell parent, Contest contest) {
+ 		super(parent, contest);
++		maximum = contest.getOrderedTeams().length;
+ 	}
+ 
+ 	@Override
+ 	protected String getTitle() {
+-		return "Rank Awards";
++		return "名次奖项";
+ 	}
+ 
+ 	@Override
+ 	protected String getDescription() {
+-		return "Assign rank (place) awards to the top X teams in the contest.";
++		return "为比赛排名前若干支队伍颁奖。";
+ 	}
+ 
+ 	@Override
+ 	protected void createAwardUI(Composite comp) {
+-		Label label = new Label(comp, SWT.NONE);
+-		label.setText("Teams to award:");
+-		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
++		count = createCountField(comp, "获奖队数：", Math.min(1, maximum));
++		count.setEnabled(maximum > 0);
++	}
+ 
+-		final Combo groupCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+-		int numTeams = getContest().getNumTeams();
+-		String[] items = new String[numTeams];
+-		for (int i = 0; i < numTeams; i++)
+-			items[i] = (i + 1) + "";
+-		groupCombo.setItems(items);
+-		groupCombo.select(0);
+-		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
+-		data.horizontalSpan = 2;
+-		groupCombo.setLayoutData(data);
+-		groupCombo.addSelectionListener(new SelectionAdapter() {
+-			@Override
+-			public void widgetSelected(SelectionEvent event) {
+-				numAwards = groupCombo.getSelectionIndex() + 1;
+-				updateAwards();
+-			}
+-		});
++	@Override
++	protected String validateAwardOptions() {
++		if (maximum == 0)
++			return "没有可获奖的队伍。";
++		int value = readCount(count);
++		return value >= 1 && value <= maximum ? null : "请输入 1 到 " + maximum + " 之间的队伍数。";
+ 	}
+ 
+ 	@Override
+@@ -62,6 +48,6 @@
+ 
+ 	@Override
+ 	protected void applyAwards(Contest aContest) {
+-		AwardUtil.createRankAwards(aContest, numAwards);
++		AwardUtil.createRankAwards(aContest, readCount(count));
+ 	}
+ }
+\ No newline at end of file
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/GroupAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/GroupAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/GroupAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/GroupAwardDialog.java
+@@ -1,54 +1,44 @@
+ package org.icpc.tools.resolver.awards;
+ 
+-import org.eclipse.swt.SWT;
+-import org.eclipse.swt.events.SelectionAdapter;
+-import org.eclipse.swt.events.SelectionEvent;
+-import org.eclipse.swt.layout.GridData;
+-import org.eclipse.swt.widgets.Combo;
+ import org.eclipse.swt.widgets.Composite;
+-import org.eclipse.swt.widgets.Label;
+ import org.eclipse.swt.widgets.Shell;
++import org.eclipse.swt.widgets.Text;
+ import org.icpc.tools.contest.model.IAward;
+ import org.icpc.tools.contest.model.IAward.AwardType;
+ import org.icpc.tools.contest.model.internal.Contest;
+ import org.icpc.tools.contest.model.util.AwardUtil;
+ 
+ public class GroupAwardDialog extends AbstractAwardDialog {
+-	protected int numPerGroup = 1;
++	private final int maximum;
++	private Text count;
+ 
+ 	public GroupAwardDialog(Shell parent, Contest contest) {
+ 		super(parent, contest);
++		maximum = eligibleGroupSizes().values().stream().mapToInt(Integer::intValue).max().orElse(0);
+ 	}
+ 
+ 	@Override
+ 	protected String getTitle() {
+-		return "Group Awards";
++		return "分组奖项";
+ 	}
+ 
+ 	@Override
+ 	protected String getDescription() {
+-		return "Assign awards to the top X teams from each group.";
++		return "为每个分组的前若干支队伍颁奖。组内人数不足时，按实际名次发放。";
+ 	}
+ 
+ 	@Override
+ 	protected void createAwardUI(Composite comp) {
+-		Label label = new Label(comp, SWT.NONE);
+-		label.setText("Awards per group:");
+-		label.setLayoutData(new GridData(SWT.BEGINNING, SWT.CENTER, false, false));
++		count = createCountField(comp, "每组获奖队数：", Math.min(1, maximum));
++		count.setEnabled(maximum > 0);
++	}
+ 
+-		final Combo groupCombo = new Combo(comp, SWT.DROP_DOWN | SWT.READ_ONLY);
+-		groupCombo.setItems(new String[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" });
+-		groupCombo.select(0);
+-		GridData data = new GridData(SWT.BEGINNING, SWT.CENTER, true, false);
+-		data.horizontalSpan = 2;
+-		groupCombo.setLayoutData(data);
+-		groupCombo.addSelectionListener(new SelectionAdapter() {
+-			@Override
+-			public void widgetSelected(SelectionEvent event) {
+-				numPerGroup = groupCombo.getSelectionIndex() + 1;
+-				updateAwards();
+-			}
+-		});
++	@Override
++	protected String validateAwardOptions() {
++		if (maximum == 0)
++			return "没有可获奖的队伍。";
++		int value = readCount(count);
++		return value >= 1 && value <= maximum ? null : "请输入 1 到 " + maximum + " 之间的队伍数。";
+ 	}
+ 
+ 	@Override
+@@ -58,6 +48,6 @@
+ 
+ 	@Override
+ 	protected void applyAwards(Contest aContest) {
+-		AwardUtil.createGroupAwards(aContest, numPerGroup);
++		AwardUtil.createGroupAwards(aContest, readCount(count));
+ 	}
+ }
+\ No newline at end of file
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/TemplateAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/TemplateAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/TemplateAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/TemplateAwardDialog.java
+@@ -50,12 +50,12 @@
+ 
+ 	@Override
+ 	protected String getTitle() {
+-		return "Awards from Template";
++		return "从模板生成奖项";
+ 	}
+ 
+ 	@Override
+ 	protected String getDescription() {
+-		return "Use a template to assign awards.";
++		return "使用模板分配奖项。";
+ 	}
+ 
+ 	@Override
+@@ -76,7 +76,7 @@
+ 		});
+ 
+ 		final Button fileButton = new Button(comp, SWT.PUSH);
+-		fileButton.setText("Load from File...");
++		fileButton.setText("从文件载入…");
+ 		data = new GridData(SWT.END, SWT.BEGINNING, false, false);
+ 		fileButton.setLayoutData(data);
+ 		fileButton.addSelectionListener(new SelectionAdapter() {
+@@ -133,7 +133,7 @@
+ 
+ 		String firstLine = templateString.trim();
+ 		if (firstLine.length() < 3 || !(firstLine.startsWith("[") || firstLine.startsWith("{"))) {
+-			status.setText("No awards found");
++			status.setText("未找到奖项");
+ 		} else if (firstLine.startsWith("[")) { // [ - parse as JSON array
+ 			try {
+ 				List<IAward> list = new ArrayList<>();
+@@ -143,9 +143,9 @@
+ 					list.add(parseAward((JsonObject) obj));
+ 
+ 				template = list.toArray(new Award[0]);
+-				status.setText(template.length + " awards applied");
++				status.setText(template.length + " 个奖项已应用");
+ 			} catch (Exception e) {
+-				status.setText("Could not parse awards: " + e.getMessage());
++				status.setText("无法解析奖项：" + e.getMessage());
+ 			}
+ 		} else { // { - parse as NDJSON
+ 			List<IAward> list = new ArrayList<>();
+@@ -166,11 +166,11 @@
+ 		try {
+ 			AwardUtil.applyAwards(aContest, template);
+ 			if (error != null)
+-				status.setText(error + " (" + template.length + " templates applied)");
++				status.setText(error + " (" + template.length + " 个模板已应用）");
+ 			else
+-				status.setText(template.length + " templates applied");
++				status.setText(template.length + " 个模板已应用");
+ 		} catch (Exception e) {
+-			status.setText("Couldn't apply: " + e.getMessage());
++			status.setText("无法应用：" + e.getMessage());
+ 		}
+ 	}
+ }
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/ProgressDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/ProgressDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/ProgressDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/ProgressDialog.java
+@@ -54,7 +54,7 @@
+ 		buttonBar.setLayout(layout);
+ 
+ 		final Button background = new Button(buttonBar, SWT.PUSH);
+-		background.setText("Run in &background");
++		background.setText("在后台运行(&B)");
+ 		data = new GridData(SWT.RIGHT, SWT.BOTTOM, false, false);
+ 		data.widthHint = SWTUtil.getButtonWidthHint(background);
+ 		background.setLayoutData(data);
+diff --git a/Resolver/src/org/icpc/tools/resolver/Resolver.java b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+--- a/Resolver/src/org/icpc/tools/resolver/Resolver.java
++++ b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+@@ -722,7 +722,7 @@
+ 		} catch (Exception e) {
+ 			// could not set title or icon
+ 		}
+-		PresentationWindow window = PresentationWindow.open("Resolver", iconImage);
++		PresentationWindow window = PresentationWindow.open(org.icpc.tools.presentation.contest.internal.nls.Messages.splashTitle, iconImage);
+ 		((PresentationWindowImpl) window).setLightMode(lightMode);
+ 
+ 		DisplayConfig displayConfig = new DisplayConfig(displayStr, multiDisplayStr);
+@@ -740,6 +740,9 @@
+ 		}
+ 		// display the primary contest
+ 		ui[0].display(window);
++		if (Boolean.getBoolean("resolver.zh.launcher")) {
++			System.out.println("ZH_RESOLVER_READY");
++		}
+ 	}
+ 
+ 	private void outputStats(List<ResolutionStep> steps, long time, int con) {
+diff --git a/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java b/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java
+--- a/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java
++++ b/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java
+@@ -15,6 +15,8 @@
+ import org.icpc.tools.presentation.contest.internal.ICPCColors;
+ import org.icpc.tools.presentation.contest.internal.TextHelper;
+ import org.icpc.tools.presentation.contest.internal.scoreboard.JudgePresentation;
++
++import org.icpc.tools.presentation.contest.internal.nls.Messages;
+ 
+ public class JudgePresentation2 extends JudgePresentation {
+ 	public JudgePresentation2() {
+@@ -103,12 +105,12 @@
+ 		int y = headerHeight - 5;
+ 
+ 		g.setFont(headerFont);
+-		g.drawString("Name", BORDER + (int) rowHeight, y);
++		g.drawString(Messages.name, BORDER + (int) rowHeight, y);
+ 		g.setFont(headerItalicsFont);
+-		g.drawString("Solved",
+-				width - BORDER - fm.stringWidth(" 9999") - (fm2.stringWidth("Solved") + fm.stringWidth("99")) / 2, y);
++		g.drawString(Messages.solved,
++				width - BORDER - fm.stringWidth(" 9999") - (fm2.stringWidth(Messages.solved) + fm.stringWidth("99")) / 2, y);
+ 		g.setFont(headerFont);
+-		g.drawString("Time", width - BORDER - (fm2.stringWidth("Time") + fm.stringWidth("9999")) / 2, y);
++		g.drawString(Messages.time, width - BORDER - (fm2.stringWidth(Messages.time) + fm.stringWidth("9999")) / 2, y);
+ 	}
+ 
+ 	@Override
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/SWTUtil.java b/Resolver/src/org/icpc/tools/resolver/awards/SWTUtil.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/SWTUtil.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/SWTUtil.java
+@@ -1,11 +1,18 @@
+ package org.icpc.tools.resolver.awards;
+ 
++import java.io.File;
++import java.util.HashMap;
++import java.util.Map;
++
+ import org.eclipse.swt.SWT;
++import org.eclipse.swt.graphics.Font;
++import org.eclipse.swt.graphics.FontData;
+ import org.eclipse.swt.graphics.Point;
+ import org.eclipse.swt.graphics.Rectangle;
+ import org.eclipse.swt.layout.GridData;
+ import org.eclipse.swt.widgets.Button;
+ import org.eclipse.swt.widgets.Composite;
++import org.eclipse.swt.widgets.Control;
+ import org.eclipse.swt.widgets.Display;
+ import org.eclipse.swt.widgets.Shell;
+ 
+@@ -56,4 +63,58 @@
+ 
+ 		return s;
+ 	}
++
++	static void installBundledFont(Display display) {
++		String font = System.getenv("ICPC_FONT");
++		if (!"win32".equals(SWT.getPlatform()) || font == null)
++			return;
++
++		File file = new File(font);
++		if (!file.getName().equals("NotoSansCJKsc-Regular.otf") || !file.isFile()
++				|| !display.loadFont(file.getAbsolutePath()))
++			return;
++
++		Map<FontStyle, Font> fonts = new HashMap<>();
++		display.disposeExec(() -> fonts.values().forEach(Font::dispose));
++		display.addFilter(SWT.Show, event -> {
++			if (event.widget instanceof Shell shell) {
++				applyBundledFont(shell, fonts);
++				shell.layout(true, true);
++			}
++		});
++	}
++
++	private static void applyBundledFont(Control control, Map<FontStyle, Font> fonts) {
++		FontData defaults = control.getFont().getFontData()[0];
++		FontStyle style = new FontStyle(defaults.getHeight(), defaults.getStyle());
++		Font font = fonts.computeIfAbsent(style, key ->
++				new Font(control.getDisplay(), "Noto Sans CJK SC", key.height(), key.style()));
++		control.setFont(font);
++
++		if (control instanceof Composite composite) {
++			for (Control child : composite.getChildren())
++				applyBundledFont(child, fonts);
++		}
++	}
++
++	private record FontStyle(int height, int style) { }
++
++	static String awardTypeName(org.icpc.tools.contest.model.IAward.AwardType type) {
++		return switch (type.getName()) {
++			case "Winner" -> "冠军";
++			case "Rank" -> "名次";
++			case "Medal" -> "奖牌";
++			case "First to Solve" -> "首解";
++			case "Group Winner" -> "分组冠军";
++			case "All Group Winners" -> "各组冠军";
++			case "Organization Winner" -> "院校冠军";
++			case "Group Highlight" -> "分组展示";
++			case "Solved" -> "解题";
++			case "Top" -> "领先队伍";
++			case "Honors" -> "荣誉奖";
++			case "Expected to Advance" -> "预计晋级";
++			case "Other" -> "其他";
++			default -> type.getName();
++		};
++	}
+ }
+\ No newline at end of file
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/util/ArgumentParser.java b/ContestModel/src/org/icpc/tools/contest/model/util/ArgumentParser.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/util/ArgumentParser.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/util/ArgumentParser.java
+@@ -1,5 +1,6 @@
+ package org.icpc.tools.contest.model.util;
+ 
++import java.io.File;
+ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -123,7 +124,9 @@
+ 		if (source == null)
+ 			throw new IOException("No contest source");
+ 
+-		String[] ss = source.split("&");
++		// Treat an existing local path as one source even when its name contains '&'.
++		String[] ss = source.indexOf('&') >= 0 && new File(source).exists()
++				? new String[] { source } : source.split("&");
+ 		Source cs = new Source();
+ 		cs.src = new String[ss.length];
+ 		for (int i = 0; i < ss.length; i++) {
+diff --git a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/ScoreboardPresentation.java b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/ScoreboardPresentation.java
+--- a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/ScoreboardPresentation.java
++++ b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/ScoreboardPresentation.java
+@@ -85,7 +85,7 @@
+ 			if ((y + rowHeight - scroll2) > 0 && (y - scroll2) < (height - headerHeight)) {
+ 				Graphics2D g2 = (Graphics2D) g.create();
+ 				g2.translate(0, (int) y);
+-				drawTeamAndProblemGrid(g2, contest, team);
++				drawScoreboardRow(g2, contest, team, i);
+ 				g2.dispose();
+ 			}
+ 		}
+@@ -132,6 +132,10 @@
+ 		}
+ 	}
+ 
++	protected void drawScoreboardRow(Graphics2D g, IContest contest, ITeam team, int row) {
++		drawTeamAndProblemGrid(g, contest, team);
++	}
++
+ 	/**
+ 	 * This method draws a rectangle containing the "what-if" info data for a given pending
+ 	 * submission and current selected team status. This data is contained in an object of type
+@@ -353,4 +357,4 @@
+ 			y += fm.getHeight() + GAP;
+ 		}
+ 	}
+-}
+\ No newline at end of file
++}
+diff --git a/Resolver/src/org/icpc/tools/resolver/ResolverUI.java b/Resolver/src/org/icpc/tools/resolver/ResolverUI.java
+--- a/Resolver/src/org/icpc/tools/resolver/ResolverUI.java
++++ b/Resolver/src/org/icpc/tools/resolver/ResolverUI.java
+@@ -290,12 +290,7 @@
+ 			splashPresentation.setContest(contest);
+ 		}
+ 
+-		scoreboardPresentation = new ScoreboardPresentation() {
+-			@Override
+-			public String getTitle() {
+-				return null;
+-			}
+-
++		scoreboardPresentation = new ResolverScoreboardPresentation(contest) {
+ 			@Override
+ 			public void paint(Graphics2D g) {
+ 				super.paint(g);
+diff --git a/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+new file mode 100644
+--- /dev/null
++++ b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+@@ -0,0 +1,418 @@
++package org.icpc.tools.resolver;
++
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.FontMetrics;
++import java.awt.Graphics2D;
++import java.awt.image.BufferedImage;
++
++import org.icpc.tools.contest.model.ContestUtil;
++import org.icpc.tools.contest.model.IContest;
++import org.icpc.tools.contest.model.IContest.ScoreboardType;
++import org.icpc.tools.contest.model.IOrganization;
++import org.icpc.tools.contest.model.IProblem;
++import org.icpc.tools.contest.model.IProblemSummary;
++import org.icpc.tools.contest.model.IResult;
++import org.icpc.tools.contest.model.IStanding;
++import org.icpc.tools.contest.model.ITeam;
++import org.icpc.tools.contest.model.Status;
++import org.icpc.tools.contest.model.resolver.SelectType;
++import org.icpc.tools.contest.model.util.AwardUtil;
++import org.icpc.tools.presentation.contest.internal.ICPCFont;
++import org.icpc.tools.presentation.contest.internal.TextImage;
++import org.icpc.tools.presentation.contest.internal.nls.Messages;
++import org.icpc.tools.presentation.contest.internal.scoreboard.ScoreboardPresentation;
++
++/** Projection scoreboard with the resolver's existing scroll and reveal animations. */
++class ResolverScoreboardPresentation extends ScoreboardPresentation {
++	private static final Color INK = new Color(0x162433);
++	private static final Color MUTED = new Color(0x47596D);
++	private static final Color CANVAS = new Color(0xF0F4F9);
++	private static final Color TABLE_HEADER = new Color(0xE1EAF4);
++	private static final Color EDGE = new Color(0xD5E0EB);
++	private static final Color ACCENT = new Color(0x1665A9);
++	private static final Color STRIPE = new Color(0xF8FAFD);
++	private static final Color NEUTRAL = new Color(0xE8EEF5);
++	private static final Color GOLD = new Color(0xFBE3A1);
++	private static final Color SILVER = new Color(0xD9E4F0);
++	private static final Color BRONZE = new Color(0xEEC8A9);
++	private static final Color SOLVED = new Color(0xD7EFCF);
++	private static final Color FIRST = new Color(0x9FD596);
++	private static final Color FAILED = new Color(0xF7DDE1);
++	private static final Color PENDING = new Color(0xFFE9AE);
++
++	private final boolean boardStyle = "BOARD".equals(System.getProperty("resolver.zh.scoreboard"));
++	private final String rankBand = System.getProperty("resolver.zh.rankBand", "OFF");
++	private final int[] medals;
++
++	private Font contestFont;
++	private Font detailFont;
++	private Font resultFont;
++	private int left;
++	private int right;
++	private int rankEnd;
++	private int teamEnd;
++	private int solvedEnd;
++	private int problemsStart;
++	private int mastheadHeight;
++	private int padding;
++
++	ResolverScoreboardPresentation(IContest contest) {
++		// Keep only the sizes of the medal bands. Paint against the order of the live rows.
++		medals = AwardUtil.getMedalCounts(contest);
++	}
++
++	@Override
++	protected String getTitle() {
++		return null;
++	}
++
++	@Override
++	protected BufferedImage createHeaderImage() {
++		return boardStyle ? null : super.createHeaderImage();
++	}
++
++	@Override
++	protected void setup() {
++		super.setup();
++		if (!boardStyle)
++			return;
++
++		mastheadHeight = Math.max(35, height * 11 / 100);
++		headerHeight = mastheadHeight + Math.max(18, height / 19);
++		rowHeight = (height - headerHeight) / (float) teamsPerScreen;
++
++		left = Math.max(6, Math.min(width, height) / 29);
++		right = width - left;
++		int tableWidth = right - left;
++		int numProblems = getContest().getNumProblems();
++		int problemsWidth = Math.min(tableWidth * 55 / 100, numProblems * (int) (rowHeight * 1.6f));
++		problemsStart = right - problemsWidth;
++		padding = Math.max(4, (int) (rowHeight / 6));
++		rankEnd = left + tableWidth * 7 / 100;
++		boolean passFail = isPassFail(getContest());
++		teamEnd = problemsStart - tableWidth * (passFail ? 17 : 10) / 100;
++		solvedEnd = problemsStart - tableWidth * 9 / 100;
++		float bodySize = Math.max(8, Math.min(rowHeight * 0.36f, tableWidth * 0.023f));
++		contestFont = ICPCFont.deriveFont(Font.BOLD, Math.max(12, mastheadHeight * 0.39f));
++		rowFont = ICPCFont.deriveFont(Font.BOLD, bodySize);
++		detailFont = ICPCFont.deriveFont(Font.PLAIN, bodySize * 0.8f);
++		headerFont = ICPCFont.deriveFont(Font.BOLD, Math.min(bodySize, (headerHeight - mastheadHeight) * 0.44f));
++		float resultSize = numProblems == 0 ? bodySize : Math.min(bodySize * 0.83f, problemsWidth * 0.42f / numProblems);
++		resultFont = ICPCFont.deriveFont(Font.BOLD, Math.max(1, resultSize));
++	}
++
++	@Override
++	public void paint(Graphics2D g) {
++		if (boardStyle) {
++			g.setColor(CANVAS);
++			g.fillRect(0, 0, width, height);
++		}
++		super.paint(g);
++	}
++
++	@Override
++	protected void paintHeader(Graphics2D g) {
++		if (!boardStyle) {
++			super.paintHeader(g);
++			return;
++		}
++
++		IContest contest = getContest();
++		String name = contest.getName();
++		g.setColor(INK);
++		g.setFont(contestFont);
++		drawText(g, name == null || name.isBlank() ? Messages.titleCurrentStandings : name,
++				left, right, mastheadHeight * 37 / 100, false);
++
++		g.setFont(detailFont);
++		int legendY = mastheadHeight * 76 / 100;
++		int legendX = left;
++		switch (rankBand) {
++			case "MEDALS":
++				if (medals[0] > 0)
++					legendX = drawKey(g, legendX, legendY, GOLD, "金牌席位");
++				if (medals[1] > 0)
++					legendX = drawKey(g, legendX, legendY, SILVER, "银牌席位");
++				if (medals[2] > 0)
++					legendX = drawKey(g, legendX, legendY, BRONZE, "铜牌席位");
++				break;
++			case "SOLVED":
++				legendX = drawKey(g, legendX, legendY, solvedBand(1), "同色同过题数");
++				break;
++			default:
++				break;
++		}
++		legendX = drawKey(g, legendX, legendY, FIRST, "首解");
++		legendX = drawKey(g, legendX, legendY, SOLVED, "通过");
++		legendX = drawKey(g, legendX, legendY, FAILED, "未通过");
++		drawKey(g, legendX, legendY, PENDING, "待揭晓");
++
++		g.setColor(ACCENT);
++		g.fillRect(left, mastheadHeight - 3, right - left, 3);
++		g.setColor(TABLE_HEADER);
++		g.fillRect(left, mastheadHeight, right - left, headerHeight - mastheadHeight);
++		int y = (mastheadHeight + headerHeight) / 2;
++		g.setFont(headerFont);
++		g.setColor(INK);
++		drawText(g, Messages.rank, left, rankEnd, y, true);
++		drawText(g, Messages.name, rankEnd + padding, teamEnd - padding, y, false);
++		if (isPassFail(contest)) {
++			drawText(g, Messages.solved, teamEnd, solvedEnd, y, true);
++			drawText(g, Messages.time, solvedEnd, problemsStart, y, true);
++		} else {
++			drawText(g, Messages.score, teamEnd, problemsStart, y, true);
++		}
++
++		IProblem[] problems = contest.getProblems();
++		for (int i = 0; i < problems.length; i++) {
++			int x = problemX(i, problems.length);
++			int end = problemX(i + 1, problems.length);
++			Color color = problems[i].getColorVal();
++			if (color != null) {
++				// Keep dark lettering legible even when the imported problem color is very dark.
++				g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 75));
++				g.fillRect(x + 1, mastheadHeight, end - x - 1, headerHeight - mastheadHeight);
++			}
++			g.setColor(INK);
++			drawText(g, problems[i].getLabel(), x + 2, end - 2, y, true);
++		}
++	}
++
++	private int drawKey(Graphics2D g, int x, int y, Color color, String text) {
++		FontMetrics fm = g.getFontMetrics();
++		int size = Math.max(5, fm.getAscent() - 2);
++		int textX = x + size + Math.max(3, padding / 2);
++		int end = textX + fm.stringWidth(text);
++		if (end > right)
++			return right;
++		g.setColor(color);
++		g.fillRoundRect(x, y - size / 2, size, size, 4, 4);
++		g.setColor(MUTED);
++		drawText(g, text, textX, end, y, false);
++		return end + padding * 2;
++	}
++
++	@Override
++	public void drawBackground(Graphics2D g, int row, boolean oddRow) {
++		if (!boardStyle)
++			super.drawBackground(g, row, oddRow);
++	}
++
++	@Override
++	protected void drawScoreboardRow(Graphics2D g, IContest contest, ITeam team, int row) {
++		IStanding standing = contest.getStanding(team);
++		String rank = Integer.toString(standing.getRank());
++		Color band = rankColor(row, standing.getNumSolved());
++		if (!boardStyle) {
++			super.drawScoreboardRow(g, contest, team, row);
++			if (band != null)
++				drawClassicRank(g, rank, band);
++			return;
++		}
++
++		int h = Math.max(1, (int) rowHeight);
++		boolean selected = selectedTeamIds != null && selectedTeamIds.contains(team.getId());
++		boolean focused = selected || team.getId().equals(focusOnTeamId);
++		boolean firstToSolve = selectType == SelectType.FTS || selectType == SelectType.FTS_HIGHLIGHT;
++		g.setColor(focused ? (firstToSolve ? new Color(0xE4F4DD) : new Color(0xDCECFB))
++				: row % 2 == 0 ? Color.WHITE : STRIPE);
++		g.fillRect(left, 0, right - left, h);
++		g.setColor(EDGE);
++		g.drawLine(left, h - 1, right - 1, h - 1);
++
++		int inset = Math.max(2, h / 9);
++		if (!"OFF".equals(rankBand)) {
++			g.setColor(band == null ? NEUTRAL : band);
++			g.fillRoundRect(left + inset, inset, rankEnd - left - inset * 2, h - inset * 2, inset, inset);
++		}
++		g.setColor(INK);
++		g.setFont(rowFont);
++		drawText(g, rank, left + inset, rankEnd - inset, h / 2, true);
++
++		drawTeam(g, contest, team, h);
++		g.setColor(INK);
++		g.setFont(rowFont);
++		if (isPassFail(contest)) {
++			drawText(g, Integer.toString(standing.getNumSolved()), teamEnd, solvedEnd, h / 2, true);
++			drawText(g, ContestUtil.getTime(standing.getTime()), solvedEnd, problemsStart, h / 2, true);
++		} else {
++			drawText(g, ContestUtil.formatScore(standing.getScore()), teamEnd, problemsStart, h / 2, true);
++		}
++
++		IProblem[] problems = contest.getProblems();
++		for (int i = 0; i < problems.length; i++) {
++			boolean active = selected && problems[i].getId().equals(selectedProblemId);
++			drawResult(g, contest.getResult(team, i), isPassFail(contest),
++					problemX(i, problems.length), problemX(i + 1, problems.length), h, active);
++		}
++		if (focused) {
++			g.setColor(firstToSolve ? new Color(0x397642) : ACCENT);
++			g.drawRect(left, 0, right - left - 1, h - 1);
++			g.fillRect(left, 0, 3, h);
++		}
++		if (advanceLineRow == row + 1) {
++			g.setColor(ACCENT);
++			g.fillRect(left, h - 2, right - left, 2);
++		}
++	}
++
++	private void drawTeam(Graphics2D g, IContest contest, ITeam team, int h) {
++		int x = rankEnd + padding;
++		BufferedImage logo = getSmallTeamLogo(team, true);
++		if (logo != null) {
++			int size = Math.max(1, Math.min((int) (h * 0.68f), (teamEnd - x) / 3));
++			double scale = size / (double) Math.max(logo.getWidth(), logo.getHeight());
++			int w = Math.max(1, (int) (logo.getWidth() * scale));
++			int logoHeight = Math.max(1, (int) (logo.getHeight() * scale));
++			g.drawImage(logo, x + (size - w) / 2, (h - logoHeight) / 2, w, logoHeight, null);
++			x += size + padding;
++		}
++
++		String name = team.getActualDisplayName();
++		IOrganization organization = contest.getOrganizationById(team.getOrganizationId());
++		String affiliation = organization == null ? null : organization.getName();
++		boolean showAffiliation = affiliation != null && !affiliation.isBlank() && !affiliation.equals(name);
++		g.setColor(INK);
++		g.setFont(rowFont);
++		drawText(g, name, x, teamEnd - padding, showAffiliation ? h / 3 : h / 2, false);
++		if (showAffiliation) {
++			g.setColor(MUTED);
++			g.setFont(detailFont);
++			drawText(g, affiliation, x, teamEnd - padding, h * 3 / 4, false);
++		}
++	}
++
++	private void drawResult(Graphics2D g, IResult result, boolean passFail, int x, int end, int h, boolean active) {
++		Status status = result.getStatus();
++		int inset = Math.max(1, Math.min(h / 13, (end - x) / 9));
++		int w = end - x - inset * 2;
++		if (w < 1)
++			return;
++		Color fill = switch (status) {
++			case SOLVED -> result.isFirstToSolve() ? FIRST : SOLVED;
++			case FAILED -> FAILED;
++			case SUBMITTED -> PENDING;
++			case UNATTEMPTED -> NEUTRAL;
++		};
++		if (status != Status.UNATTEMPTED || active) {
++			g.setColor(fill);
++			g.fillRoundRect(x + inset, inset, w, h - inset * 2, inset, inset);
++		}
++		if (active) {
++			g.setColor(new Color(0xA86407));
++			g.drawRoundRect(x + inset, inset, w - 1, h - inset * 2 - 1, inset, inset);
++			g.drawRoundRect(x + inset + 1, inset + 1, w - 3, h - inset * 2 - 3, inset, inset);
++		}
++		if (status == Status.UNATTEMPTED)
++			return;
++
++		String mark = switch (status) {
++			case SOLVED -> result.isFirstToSolve() ? "★ +" : "+";
++			case FAILED -> "−";
++			case SUBMITTED -> "?";
++			default -> "";
++		};
++		String detail;
++		if (status == Status.SUBMITTED) {
++			detail = Integer.toString(result.getNumPending());
++		} else if (!passFail) {
++			detail = ContestUtil.formatScore(result.getScore());
++		} else {
++			detail = result.getNumSubmissions() + "/" + ContestUtil.getTime(result.getContestTime());
++		}
++
++		g.setFont(resultFont);
++		g.setColor(INK);
++		drawText(g, mark, x + inset, end - inset, h / 3, true);
++		drawText(g, detail, x + inset, end - inset, h * 7 / 10, true);
++	}
++
++	@Override
++	protected void drawStatsRow(Graphics2D g) {
++		if (!boardStyle) {
++			super.drawStatsRow(g);
++			return;
++		}
++
++		int h = (int) rowHeight;
++		g.setColor(TABLE_HEADER);
++		g.fillRect(left, 0, right - left, h);
++		g.setFont(headerFont);
++		g.setColor(MUTED);
++		drawText(g, "各题通过 / 待揭晓", rankEnd + padding, problemsStart - padding, h / 2, false);
++		g.setFont(resultFont);
++		IContest contest = getContest();
++		int numProblems = contest.getNumProblems();
++		for (int i = 0; i < numProblems; i++) {
++			IProblemSummary summary = contest.getProblemSummary(i);
++			drawText(g, summary.getNumSolved() + " / " + summary.getNumPending(),
++					problemX(i, numProblems) + 2, problemX(i + 1, numProblems) - 2, h / 2, true);
++		}
++	}
++
++	private int problemX(int index, int count) {
++		return problemsStart + index * (right - problemsStart) / count;
++	}
++
++	private static boolean isPassFail(IContest contest) {
++		return contest.getScoreboardType() == ScoreboardType.PASS_FAIL;
++	}
++
++	private Color rankColor(int row, int solved) {
++		if ("SOLVED".equals(rankBand))
++			return solvedBand(solved);
++		if ("MEDALS".equals(rankBand)) {
++			if (row < medals[0])
++				return GOLD;
++			if (row < medals[0] + medals[1])
++				return SILVER;
++			if (row < medals[0] + medals[1] + medals[2])
++				return BRONZE;
++		}
++		return null;
++	}
++
++	private static Color solvedBand(int solved) {
++		if (solved <= 0)
++			return NEUTRAL;
++		// Space consecutive solved counts around the hue circle, even for very large sets.
++		float hue = (0.56f + (solved - 1) * 0.382f) % 1f;
++		return Color.getHSBColor(hue, 0.26f + ((solved - 1) % 3) * 0.04f, 0.97f);
++	}
++
++	private void drawClassicRank(Graphics2D g, String rank, Color fill) {
++		g.setFont(rowItalicsFont);
++		FontMetrics fm = g.getFontMetrics();
++		int column = fm.stringWidth("199");
++		int rankWidth = fm.stringWidth(rank);
++		int x = BORDER + (column - rankWidth) / 2;
++		int inset = Math.max(2, (int) rowHeight / 12);
++		g.setColor(fill);
++		g.fillRoundRect(Math.min(BORDER, x) - inset, 2, Math.max(column, rankWidth) + inset * 2,
++				Math.min((int) rowHeight - 4, fm.getHeight() + 5), inset * 2, inset * 2);
++		g.setColor(INK);
++		TextImage.drawString(g, rank, x, 5);
++	}
++
++	private static void drawText(Graphics2D g, String text, int start, int end, int y, boolean center) {
++		int available = end - start;
++		if (text == null || available <= 0)
++			return;
++		FontMetrics fm = g.getFontMetrics();
++		int textWidth = fm.stringWidth(text);
++		if (textWidth > available) {
++			String dots = "…";
++			if (fm.stringWidth(dots) > available)
++				return;
++			int length = text.length();
++			do {
++				length = text.offsetByCodePoints(length, -1);
++				textWidth = fm.stringWidth(text.substring(0, length) + dots);
++			} while (textWidth > available);
++			text = text.substring(0, length) + dots;
++		}
++		int x = center ? start + (available - textWidth) / 2 : start;
++		g.drawString(text, x, y + (fm.getAscent() - fm.getDescent()) / 2);
++	}
++}

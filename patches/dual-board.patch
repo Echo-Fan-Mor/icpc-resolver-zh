@@ -1,0 +1,593 @@
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/IStanding.java b/ContestModel/src/org/icpc/tools/contest/model/IStanding.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/IStanding.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/IStanding.java
+@@ -38,4 +38,9 @@
+ 	 * @return the rank
+ 	 */
+ 	int getRank();
++
++	/** Zero-based position among official teams, or -1 for an unranked team. */
++	default int getOfficialPosition() {
++		return getRank() - 1;
++	}
+ }
+\ No newline at end of file
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/ITeam.java b/ContestModel/src/org/icpc/tools/contest/model/ITeam.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/ITeam.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/ITeam.java
+@@ -191,4 +191,9 @@
+ 	 * @return <code>true</code> if the team is hidden, <code>false</code> otherwise
+ 	 */
+ 	boolean isHidden();
++
++	/** Whether the team is visible on the scoreboard but ineligible for an official rank or award. */
++	default boolean isUnofficial() {
++		return false;
++	}
+ }
+\ No newline at end of file
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/internal/Contest.java b/ContestModel/src/org/icpc/tools/contest/model/internal/Contest.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/internal/Contest.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/internal/Contest.java
+@@ -1059,7 +1059,9 @@
+ 			// StringBuilder sb = new StringBuilder();
+ 			// long scoreTime = System.currentTimeMillis();
+ 			int numTeams = getNumTeams();
+-			int numProblems = getNumProblems();
++			IProblem[] contestProblems = getProblems();
++			int numProblems = contestProblems.length;
++			boolean scoreBased = getScoreboardType() == ScoreboardType.SCORE;
+ 
+ 			Result[][] tempResults = new Result[numTeams][numProblems];
+ 			ProblemSummary[] tempResultSummary = new ProblemSummary[numProblems];
+@@ -1096,8 +1098,11 @@
+ 						tempResults[teamIndex][problemIndex].addSubmission(this, s, j, jt);
+ 
+ 						// calculate FTS
+-						if (tempFTS[problemIndex] == null && !isTeamHidden(teams[teamIndex])) {
+-							if (isSolved(s)) {
++						if (tempFTS[problemIndex] == null && !isTeamHidden(teams[teamIndex])
++								&& !teams[teamIndex].isUnofficial()) {
++							Double maxScore = contestProblems[problemIndex].getMaxScore();
++							if (isSolved(s) && (!scoreBased || maxScore == null
++									|| (j.getScore() != null && j.getScore() >= maxScore))) {
+ 								tempFTS[problemIndex] = s.getId();
+ 								tempResults[teamIndex][problemIndex].setFTS();
+ 							} else if (!isJudged(s))
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/internal/Ranking.java b/ContestModel/src/org/icpc/tools/contest/model/internal/Ranking.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/internal/Ranking.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/internal/Ranking.java
+@@ -90,53 +90,22 @@
+ 	 * Rank all teams using ICPC rules.
+ 	 */
+ 	private static void rank(IContest contest, IStanding[] standings, ITeam[] teams, int[] order) {
+-		int numTeams = order.length;
+-		if (numTeams == 0)
+-			return;
++		boolean scoreBased = contest.getScoreboardType() == ScoreboardType.SCORE;
++		IStanding lastOfficial = null;
++		int officialPosition = 0;
++		for (int index : order) {
++			if (teams[index].isUnofficial())
++				continue;
+ 
+-		if (contest.getScoreboardType() == ScoreboardType.SCORE) {
+-			IStanding lastStanding = null;
+-			for (int i = 0; i < numTeams; i++) {
+-				Standing standing = (Standing) standings[order[i]];
+-				if (lastStanding != null && standing.getScore() == lastStanding.getScore()
+-						&& standing.getLastSolutionTime() == lastStanding.getLastSolutionTime()) {
+-					standing.setRank(lastStanding.getRank());
+-				} else {
+-					standing.setRank(i + 1);
+-					lastStanding = standing;
+-				}
+-			}
+-
+-			return;
+-		}
+-
+-		int n = 0;
+-		IStanding standingN = standings[order[n]];
+-		while (n < numTeams) {
+-			int next = n + 1;
+-			IStanding standingNext = null;
+-			if (next < numTeams)
+-				standingNext = standings[order[next]];
+-
+-			// find a group
+-			// round last solution time to minutes for ICPC rules?
+-			while (next < numTeams && ((standingN.getNumSolved() == standingNext.getNumSolved()
+-					&& standingN.getTime() == standingNext.getTime()
+-					&& standingN.getLastSolutionTime() == standingNext.getLastSolutionTime()))) {
+-				next++;
+-				if (next < numTeams)
+-					standingNext = standings[order[next]];
+-			}
+-
+-			for (int i = n; i < next; i++) {
+-				Standing standingI = (Standing) standings[order[i]];
+-				standingI.setRank(n + 1);
+-			}
+-
+-			n = next;
+-
+-			if (n < numTeams)
+-				standingN = standings[order[n]];
++			Standing standing = (Standing) standings[index];
++			boolean tied = lastOfficial != null
++					&& standing.getLastSolutionTime() == lastOfficial.getLastSolutionTime()
++					&& (scoreBased ? standing.getScore() == lastOfficial.getScore()
++							: standing.getNumSolved() == lastOfficial.getNumSolved()
++									&& standing.getTime() == lastOfficial.getTime());
++			standing.setOfficialPosition(officialPosition++);
++			standing.setRank(tied ? lastOfficial.getRank() : officialPosition);
++			lastOfficial = standing;
+ 		}
+ 	}
+ 
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/internal/Standing.java b/ContestModel/src/org/icpc/tools/contest/model/internal/Standing.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/internal/Standing.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/internal/Standing.java
+@@ -8,6 +8,7 @@
+ 	private int numSolved;
+ 	private long lastSolution;
+ 	private int rank;
++	private int officialPosition = -1;
+ 	private double score;
+ 
+ 	public Standing() {
+@@ -54,6 +55,15 @@
+ 	}
+ 
+ 	@Override
++	public int getOfficialPosition() {
++		return officialPosition;
++	}
++
++	void setOfficialPosition(int position) {
++		officialPosition = position;
++	}
++
++	@Override
+ 	public double getScore() {
+ 		return score;
+ 	}
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/internal/Team.java b/ContestModel/src/org/icpc/tools/contest/model/internal/Team.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/internal/Team.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/internal/Team.java
+@@ -50,6 +50,7 @@
+ 	private FileReferenceList keylog;
+ 	private FileReferenceList tooldata;
+ 	private boolean isHidden;
++	private boolean unofficial;
+ 
+ 	@Override
+ 	public ContestType getType() {
+@@ -268,6 +269,11 @@
+ 	@Override
+ 	public boolean isHidden() {
+ 		return isHidden;
++	}
++
++	@Override
++	public boolean isUnofficial() {
++		return unofficial;
+ 	}
+ 
+ 	@Override
+@@ -352,6 +358,10 @@
+ 			}
+ 			case AUDIO: {
+ 				audio = parseFileReference(value);
++				return true;
++			}
++			case "unofficial": {
++				unofficial = parseBoolean(value);
+ 				return true;
+ 			}
+ 			case HIDDEN: {
+@@ -385,6 +395,7 @@
+ 		t.y = y;
+ 		t.rotation = rotation;
+ 		t.isHidden = isHidden;
++		t.unofficial = unofficial;
+ 		return t;
+ 	}
+ 
+@@ -417,6 +428,8 @@
+ 		}
+ 		if (isHidden)
+ 			props.add(HIDDEN, "true");
++		if (unofficial)
++			props.add("unofficial", true);
+ 	}
+ 
+ 	private static double round(double d) {
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java b/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/resolver/ResolverLogic.java
+@@ -9,6 +9,7 @@
+ import org.icpc.tools.contest.model.FreezeFilter;
+ import org.icpc.tools.contest.model.IAward;
+ import org.icpc.tools.contest.model.IAward.DisplayMode;
++import org.icpc.tools.contest.model.IContest.ScoreboardType;
+ import org.icpc.tools.contest.model.IContestObject.ContestType;
+ import org.icpc.tools.contest.model.IJudgement;
+ import org.icpc.tools.contest.model.IJudgementType;
+@@ -303,7 +304,7 @@
+ 	 * the status of that submission in the "finalContest" -- that is, "resolves" the submission.
+ 	 *
+ 	 * @param submissionInfo - an object describing the submission (team and problem) to be resolved
+-	 * @return true if the submission was "pending" and was ultimately Solved; false otherwise
++	 * @return true if the submission solved the problem or improved the team's score
+ 	 */
+ 	private boolean resolveSubmissionImpl(SubmissionInfo submissionInfo, ResolverSelection selStep, Timing timing) {
+ 		Trace.trace(Trace.INFO, "Resolving: " + submissionInfo);
+@@ -351,11 +352,12 @@
+ 		IResult finalResult = finalContest.getResult(team, problemId);
+ 
+ 		// double check that the two match
+-		if (newResult.getStatus() != finalResult.getStatus())
++		boolean moreScoringRuns = contest.getScoreboardType() == ScoreboardType.SCORE
++				&& newResult.getStatus() == Status.SUBMITTED;
++		if (!moreScoringRuns && newResult.getStatus() != finalResult.getStatus())
+ 			Trace.trace(Trace.ERROR, "Results don't match! " + newResult + " -> " + finalResult);
+ 
+-		// return true if the pending submission was a YES; false otherwise
+-		return newResult.getStatus() == Status.SOLVED;
++		return newResult.getStatus() == Status.SOLVED || newResult.getScore() > r.getScore();
+ 	}
+ 
+ 	private void resolveEverything(boolean startWithJudgeQueue) {
+@@ -688,7 +690,13 @@
+ 				return true;
+ 			}
+ 
+-			if (row <= targetRow)
++			ITeam[] teams = contest.getOrderedTeams();
++			int officialAbove = Math.min(0, row);
++			for (int i = 0; i < row && i < teams.length; i++) {
++				if (!teams[i].isUnofficial())
++					officialAbove++;
++			}
++			if (officialAbove <= targetRow)
+ 				return true;
+ 		}
+ 
+@@ -735,10 +743,10 @@
+ 				ITeam[] teams = contest.getOrderedTeams();
+ 				for (int i = 0; i < row; i++) {
+ 					IStanding s = contest.getStanding(teams[i]);
+-					if (s.getNumSolved() <= numSolved)
++					if (!teams[i].isUnofficial() && s.getNumSolved() <= numSolved)
+ 						return false;
+ 				}
+-				if (!after) {
++				if (!after && !teams[row].isUnofficial()) {
+ 					IStanding s = contest.getStanding(teams[row]);
+ 					if (s.getNumSolved() <= numSolved)
+ 						return false;
+@@ -908,6 +916,7 @@
+ 	public static Contest filter(Contest contest) {
+ 		Contest c = removeUnnecessaryTypes(contest);
+ 		c.removeHiddenTeams();
++		AwardUtil.excludeUnofficialRecipients(c);
+ 		c.removeSubmissionsOutsideOfContestTime();
+ 		return c;
+ 	}
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/util/AwardUtil.java b/ContestModel/src/org/icpc/tools/contest/model/util/AwardUtil.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/util/AwardUtil.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/util/AwardUtil.java
+@@ -15,6 +15,7 @@
+ import org.icpc.tools.contest.model.IAward.AwardType;
+ import org.icpc.tools.contest.model.IAward.DisplayMode;
+ import org.icpc.tools.contest.model.IContest;
++import org.icpc.tools.contest.model.IContestObject;
+ import org.icpc.tools.contest.model.IGroup;
+ import org.icpc.tools.contest.model.IProblem;
+ import org.icpc.tools.contest.model.IStanding;
+@@ -24,6 +25,38 @@
+ import org.icpc.tools.contest.model.internal.Contest;
+ 
+ public class AwardUtil {
++	public static ITeam[] eligibleTeams(IContest contest) {
++		return Arrays.stream(contest.getOrderedTeams()).filter(team -> !team.isUnofficial()).toArray(ITeam[]::new);
++	}
++
++	/** Drop ineligible recipients from explicit awards, keeping the organizers' other assignments. */
++	public static void excludeUnofficialRecipients(Contest contest) {
++		Set<String> unofficial = new HashSet<>();
++		for (ITeam team : contest.getTeams()) {
++			if (team.isUnofficial())
++				unofficial.add(team.getId());
++		}
++		if (unofficial.isEmpty())
++			return;
++
++		List<IContestObject> removed = new ArrayList<>();
++		for (IAward award : contest.getAwards()) {
++			String[] ids = award.getTeamIds();
++			if (ids == null)
++				continue;
++			String[] eligible = Arrays.stream(ids).filter(id -> !unofficial.contains(id)).toArray(String[]::new);
++			if (eligible.length == ids.length)
++				continue;
++			Trace.trace(Trace.WARNING, "Excluded unofficial recipients from award " + award.getId());
++			if (eligible.length == 0)
++				removed.add(award);
++			else
++				((Award) award).setTeamIds(eligible);
++		}
++		if (!removed.isEmpty())
++			contest.removeFromHistory(removed);
++	}
++
+ 	public static String getAwardTypeNames(List<AwardType> types) {
+ 		List<String> names = new ArrayList<>();
+ 		for (AwardType type : types)
+@@ -82,7 +115,7 @@
+ 		int count = 0;
+ 		int lastRank = -1;
+ 		List<String> teamIds = new ArrayList<>();
+-		for (ITeam team : contest.getOrderedTeams()) {
++		for (ITeam team : eligibleTeams(contest)) {
+ 			if (contest.getStanding(team).getNumSolved() == 0)
+ 				break;
+ 
+@@ -303,7 +336,7 @@
+ 
+ 		List<String> teamIds = new ArrayList<>();
+ 
+-		for (ITeam team : contest.getOrderedTeams()) {
++		for (ITeam team : eligibleTeams(contest)) {
+ 			String[] groupIds = team.getGroupIds();
+ 			if (groupIds != null) {
+ 				for (String groupId : groupIds) {
+@@ -320,7 +353,7 @@
+ 
+ 	public static void createFirstPlaceAward(Contest contest, String citation) {
+ 		// construct an award for the champion (winner)
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		if (teams.length == 0)
+ 			return;
+ 
+@@ -329,7 +362,7 @@
+ 	}
+ 
+ 	public static void createWinnerAward(Contest contest, IAward template) {
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		if (teams.length == 0)
+ 			return;
+ 
+@@ -361,7 +394,7 @@
+ 
+ 		DisplayMode mode = template.getDisplayMode();
+ 
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		if (teams.length == 0)
+ 			return;
+ 		int n = Math.min(numTeams, teams.length);
+@@ -395,7 +428,7 @@
+ 	}
+ 
+ 	public static void createMedalAwards(Contest contest, int numGold, int numSilver, int numBronze) {
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		if (teams.length == 0)
+ 			return;
+ 
+@@ -474,7 +507,7 @@
+ 
+ 	public static void createMedalAwards(Contest contest, List<IAward> goldList, List<IAward> silverList,
+ 			List<IAward> bronzeList) {
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		if (teams.length == 0)
+ 			return;
+ 
+@@ -548,7 +581,7 @@
+ 		if (!template.hasDisplayMode())
+ 			mode = IAward.DisplayMode.LIST;
+ 
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		if (teams.length == 0)
+ 			return;
+ 
+@@ -578,7 +611,7 @@
+ 			mode = IAward.DisplayMode.LIST;
+ 
+ 		// find teams we're going to base this on
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		if (teams.length == 0)
+ 			return;
+ 
+@@ -734,7 +767,7 @@
+ 		int count = 0;
+ 		List<String> teamIds = new ArrayList<>();
+ 		List<String> organizations = new ArrayList<>();
+-		for (ITeam team : contest.getOrderedTeams()) {
++		for (ITeam team : eligibleTeams(contest)) {
+ 			if (contest.getStanding(team).getNumSolved() == 0 || count == numTeams)
+ 				break;
+ 
+@@ -946,7 +979,7 @@
+ 			}
+ 		}
+ 
+-		ITeam[] teams = contest.getOrderedTeams();
++		ITeam[] teams = eligibleTeams(contest);
+ 		int size = teams.length;
+ 		for (int i = size - 1; i >= 0; i--) {
+ 			List<IAward> teamAwards = map.get(teams[i].getId());
+diff --git a/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java b/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java
+--- a/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java
++++ b/PresContest/src/org/icpc/tools/presentation/contest/internal/presentations/resolver/JudgePresentation2.java
+@@ -145,7 +145,7 @@
+ 			g.drawImage(img, BORDER + nx, ny, null);
+ 		}
+ 
+-		String s = team.getActualDisplayName();
++		String s = (team.isUnofficial() ? "★ " : "") + team.getActualDisplayName();
+ 		g.setColor(Color.white);
+ 		g.setFont(rowFont);
+ 		fm = g.getFontMetrics();
+diff --git a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
+--- a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
++++ b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
+@@ -430,7 +430,7 @@
+ 		FontMetrics fm = g.getFontMetrics();
+ 
+ 		IStanding standing = getContest().getStanding(team);
+-		String s = standing.getRank() + "";
++		String s = team.isUnofficial() ? "★" : Integer.toString(standing.getRank());
+ 		g.setColor(isLightMode() ? Color.BLACK : Color.WHITE);
+ 		g.setFont(rowItalicsFont);
+ 		TextImage.drawString(g, s, BORDER + (fm.stringWidth("199") - fm.stringWidth(s)) / 2, 5);
+diff --git a/Resolver/src/org/icpc/tools/resolver/Resolver.java b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+--- a/Resolver/src/org/icpc/tools/resolver/Resolver.java
++++ b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+@@ -534,6 +534,7 @@
+ 				Trace.trace(Trace.WARNING, "Contest is already resolved/public");
+ 			}
+ 
++			AwardUtil.excludeUnofficialRecipients(finalContest[con]);
+ 			validateContest(finalContest[con]);
+ 
+ 			if (isPresenter) {
+diff --git a/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+--- a/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
++++ b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+@@ -5,6 +5,7 @@
+ import java.awt.FontMetrics;
+ import java.awt.Graphics2D;
+ import java.awt.image.BufferedImage;
++import java.util.Arrays;
+ 
+ import org.icpc.tools.contest.model.ContestUtil;
+ import org.icpc.tools.contest.model.IContest;
+@@ -44,6 +45,7 @@
+ 	private final boolean boardStyle = "BOARD".equals(System.getProperty("resolver.zh.scoreboard"));
+ 	private final String rankBand = System.getProperty("resolver.zh.rankBand", "OFF");
+ 	private final int[] medals;
++	private final boolean hasUnofficial;
+ 
+ 	private Font contestFont;
+ 	private Font detailFont;
+@@ -60,6 +62,7 @@
+ 	ResolverScoreboardPresentation(IContest contest) {
+ 		// Keep only the sizes of the medal bands. Paint against the order of the live rows.
+ 		medals = AwardUtil.getMedalCounts(contest);
++		hasUnofficial = Arrays.stream(contest.getTeams()).anyMatch(team -> team.isUnofficial() && !contest.isTeamHidden(team));
+ 	}
+ 
+ 	@Override
+@@ -98,7 +101,8 @@
+ 		rowFont = ICPCFont.deriveFont(Font.BOLD, bodySize);
+ 		detailFont = ICPCFont.deriveFont(Font.PLAIN, bodySize * 0.8f);
+ 		headerFont = ICPCFont.deriveFont(Font.BOLD, Math.min(bodySize, (headerHeight - mastheadHeight) * 0.44f));
+-		float resultSize = numProblems == 0 ? bodySize : Math.min(bodySize * 0.83f, problemsWidth * 0.42f / numProblems);
++		float resultSize = numProblems == 0 ? bodySize
++				: Math.min(bodySize * 0.83f, problemsWidth * (passFail ? 0.42f : 0.3f) / numProblems);
+ 		resultFont = ICPCFont.deriveFont(Font.BOLD, Math.max(1, resultSize));
+ 	}
+ 
+@@ -143,6 +147,8 @@
+ 			default:
+ 				break;
+ 		}
++		if (hasUnofficial)
++			legendX = drawKey(g, legendX, legendY, NEUTRAL, "★ 打星");
+ 		legendX = drawKey(g, legendX, legendY, FIRST, "首解");
+ 		legendX = drawKey(g, legendX, legendY, SOLVED, "通过");
+ 		legendX = drawKey(g, legendX, legendY, FAILED, "未通过");
+@@ -202,8 +208,8 @@
+ 	@Override
+ 	protected void drawScoreboardRow(Graphics2D g, IContest contest, ITeam team, int row) {
+ 		IStanding standing = contest.getStanding(team);
+-		String rank = Integer.toString(standing.getRank());
+-		Color band = rankColor(row, standing.getNumSolved());
++		String rank = team.isUnofficial() ? "★" : Integer.toString(standing.getRank());
++		Color band = rankColor(standing.getOfficialPosition(), standing.getNumSolved());
+ 		if (!boardStyle) {
+ 			super.drawScoreboardRow(g, contest, team, row);
+ 			if (band != null)
+@@ -362,7 +368,7 @@
+ 	private Color rankColor(int row, int solved) {
+ 		if ("SOLVED".equals(rankBand))
+ 			return solvedBand(solved);
+-		if ("MEDALS".equals(rankBand)) {
++		if ("MEDALS".equals(rankBand) && row >= 0) {
+ 			if (row < medals[0])
+ 				return GOLD;
+ 			if (row < medals[0] + medals[1])
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/AbstractAwardDialog.java
+@@ -103,7 +103,7 @@
+ 
+ 	protected Map<String, Integer> eligibleGroupSizes() {
+ 		Map<String, Integer> counts = new HashMap<>();
+-		for (ITeam team : contest.getOrderedTeams()) {
++		for (ITeam team : AwardUtil.eligibleTeams(contest)) {
+ 			String[] groups = team.getGroupIds();
+ 			if (groups != null) {
+ 				for (String group : groups)
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java b/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
+@@ -401,12 +401,13 @@
+ 					if (!contest.isDoneUpdating())
+ 						ErrorHandler.error("比赛数据仍在更新，请确认已导出最终版本。");
+ 
++					AwardUtil.excludeUnofficialRecipients(contest);
+ 					cacheAwards();
+ 
+ 					runAsync(() -> {
+ 						teamTable.setSortColumn(null);
+ 
+-						teams = contest.getOrderedTeams();
++						teams = AwardUtil.eligibleTeams(contest);
+ 						for (ITeam team : teams) {
+ 							TableItem ti = new TableItem(teamTable, SWT.NONE);
+ 							updateTableItem(ti, team);
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/Awards.java b/Resolver/src/org/icpc/tools/resolver/awards/Awards.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/Awards.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/Awards.java
+@@ -89,6 +89,7 @@
+ 		String ef = args[0];
+ 		Trace.trace(Trace.USER, "Reading event feed: " + ef);
+ 		Contest contest = loadEventFeed(new File(ef), null);
++		AwardUtil.excludeUnofficialRecipients(contest);
+ 		validateContest(contest);
+ 		boolean[] changed = new boolean[1];
+ 		ArgumentParser.parse(args, new OptionParser() {
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/MedalAwardDialog.java
+@@ -16,7 +16,7 @@
+ 
+ 	public MedalAwardDialog(Shell parent, Contest contest) {
+ 		super(parent, contest);
+-		eligibleTeams = contest.getOrderedTeams().length;
++		eligibleTeams = AwardUtil.eligibleTeams(contest).length;
+ 	}
+ 
+ 	@Override
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java b/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/RankAwardDialog.java
+@@ -14,7 +14,7 @@
+ 
+ 	public RankAwardDialog(Shell parent, Contest contest) {
+ 		super(parent, contest);
+-		maximum = contest.getOrderedTeams().length;
++		maximum = AwardUtil.eligibleTeams(contest).length;
+ 	}
+ 
+ 	@Override
