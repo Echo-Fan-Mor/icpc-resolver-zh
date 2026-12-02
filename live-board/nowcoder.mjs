@@ -2,8 +2,10 @@ const origin = 'https://ac.nowcoder.com';
 const MINUTE = 60_000;
 
 export function contestId(value) {
+  value = typeof value === 'string' ? value.trim() : '';
   if (/^[1-9]\d*$/.test(value)) return value;
-  const url = new URL(value);
+  const url = URL.parse(value);
+  if (!url) throw new Error('请输入牛客比赛 ID 或公开比赛链接');
   const id = /^\/acm\/contest\/([1-9]\d*)(?:\/|$)/.exec(url.pathname)?.[1];
   if (url.origin !== origin || url.username || url.password || !id) throw new Error('请输入牛客比赛 ID 或公开比赛链接');
   return id;
@@ -17,6 +19,51 @@ function count(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+function text(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export function extractContestTitle(html, id) {
+  const assignment = /<script\b[^>]*>\s*window\.pageInfo\s*=\s*(\{[\s\S]*?)\s*;\s*(?=window\.|<\/script>)/gi;
+  for (const match of html.matchAll(assignment)) {
+    try {
+      const info = JSON.parse(match[1]);
+      if (String(info.contestId) === id && text(info.name)) return text(info.name);
+    } catch {
+      // Other scripts and incomplete bootstrap data do not provide a contest title.
+    }
+  }
+  throw new Error('比赛页面没有可核对的标题');
+}
+
+function requestSignal(signal) {
+  const timeout = AbortSignal.timeout(12_000);
+  return signal ? AbortSignal.any([timeout, signal]) : timeout;
+}
+
+async function publicTitle(id, signal) {
+  const response = await fetch(`${origin}/acm/contest/${id}`, {
+    headers: { Accept: 'text/html' }, cache: 'no-store', signal: requestSignal(signal), redirect: 'error',
+  });
+  check(response.ok, `比赛页面 HTTP ${response.status}`);
+  return extractContestTitle(await response.text(), id);
+}
+
+export function createNowcoderSource({ nowcoder: id, title: fallbackTitle }, getTitle = publicTitle, getPage = publicPage) {
+  let officialTitle;
+  return { async load(signal) {
+    const titleRequest = getTitle(id, signal).then(title => ({ title }), () => ({}));
+    const [data, titleResult] = await Promise.all([
+      fetchNowcoder(id, undefined, (contest, page) => getPage(contest, page, signal)),
+      titleRequest,
+    ]);
+    if (titleResult.title) officialTitle = titleResult.title;
+    data.contest.title = officialTitle || fallbackTitle || data.contest.title;
+    data.notice = titleResult.title ? null : officialTitle ? '比赛标题暂未更新，当前显示上次同步的标题' : '比赛标题暂不可用，当前显示备用标题';
+    return data;
+  } };
+}
+
 export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Date.now()) {
   const first = await fetchPage(id, 1);
   const info = first?.basicInfo;
@@ -28,12 +75,13 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
   check(Array.isArray(first.problemData) && first.problemData.length > 0, '缺少题目信息');
   const problems = new Map();
   for (const problem of first.problemData) {
-    check(problem.problemId != null && typeof problem.name === 'string', '题目信息无效');
+    const label = text(problem.index) || text(problem.name);
+    check(problem.problemId != null && label, '题目信息无效');
     const id = String(problem.problemId);
     check(!problems.has(id), '题目 ID 重复');
-    problems.set(id, { id, label: problem.name, name: problem.name, solved: 0, attempts: 0, pending: 0 });
+    problems.set(id, { id, label, name: text(problem.title) || text(problem.name) || label, solved: 0, attempts: 0, pending: 0 });
   }
-  const problemSignature = page => JSON.stringify(page.problemData?.map(p => [p.problemId, p.name]));
+  const problemSignature = page => JSON.stringify(page.problemData?.map(p => [p.problemId, p.index, p.name, p.title]));
   const signature = problemSignature(first);
   const ids = new Set();
   const rows = [];
@@ -64,7 +112,8 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
       const unofficial = row.participationType === 'STAR' || row.participationType === 'UNOFFICIAL';
       check(unofficial || (count(row.ranking) && row.ranking >= previousRank), '正式队伍排名顺序发生变化');
       if (!unofficial) previousRank = row.ranking;
-      const name = row.userName || teamId;
+      const name = text(row.userName) || teamId;
+      const realName = text(row.realName) || text(row.customInfo?.realName) || null;
       check(count(row.acceptedCount) && count(row.penaltyTime) && Array.isArray(row.scoreList) &&
         row.scoreList.length === problems.size, '队伍成绩不完整');
       const cells = [];
@@ -95,7 +144,7 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
         if (waiting) pendingEntries.push({ teamId, team: name, problem: problem.label, status: 'pending', count: waiting });
       }
       check(teamSolves === row.acceptedCount, '逐题过题数与总成绩不一致');
-      rows.push({ id: teamId, rank: unofficial ? null : row.ranking, name, organization: row.school || '', unofficial,
+      rows.push({ id: teamId, rank: unofficial ? null : row.ranking, name, realName, organization: row.school || '', unofficial,
         solved: row.acceptedCount, penaltyMinutes: Math.floor(row.penaltyTime / MINUTE), cells });
     }
   }
@@ -117,11 +166,11 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
   };
 }
 
-async function publicPage(id, page) {
+async function publicPage(id, page, signal) {
   const search = new URLSearchParams({ id, page: String(page), limit: '0', onlyContestRank: 'true' });
   const response = await fetch(`${origin}/acm-heavy/acm/contest/real-time-rank-data?${search}`, {
     headers: { Referer: `${origin}/acm/contest/${id}`, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
-    signal: AbortSignal.timeout(12_000), redirect: 'error',
+    signal: requestSignal(signal), redirect: 'error',
   });
   check(response.ok, `第 ${page} 页 HTTP ${response.status}`);
   const envelope = await response.json();

@@ -2,20 +2,23 @@ import { readFile, stat } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createDemo } from './demo.mjs';
 import { EventFeed, parseFeed } from './feed.mjs';
-import { fetchNowcoder } from './nowcoder.mjs';
+import { createNowcoderSource } from './nowcoder.mjs';
 
 export function createSource(options) {
-  if (options.nowcoder) return { load: () => fetchNowcoder(options.nowcoder, options.title) };
-  if (options.feedUrl) return { stream: (publish, fail) => streamFeed(options.feedUrl, publish, fail) };
-  if (!options.feedFile) return { load: createDemo() };
+  if (options.nowcoder) return createNowcoderSource(options);
+  if (options.feedUrl) return { stream: (publish, fail, signal) => streamFeed(options.feedUrl, publish, fail, signal) };
+  if (!options.feedFile) {
+    const demo = createDemo();
+    return { load: () => demo() };
+  }
 
   let feed;
   let lastVersion;
-  return { async load() {
+  return { async load(signal) {
     const info = await stat(options.feedFile);
     const version = [info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':');
     if (version !== lastVersion) {
-      const candidate = parseFeed(await readFile(options.feedFile, 'utf8'));
+      const candidate = parseFeed(await readFile(options.feedFile, { encoding: 'utf8', signal }));
       const snapshot = candidate.snapshot();
       if (!snapshot) throw new Error('Event Feed 尚未包含比赛信息及题目');
       feed = candidate;
@@ -26,10 +29,10 @@ export function createSource(options) {
   } };
 }
 
-async function streamFeed(baseUrl, publish, fail) {
+async function streamFeed(baseUrl, publish, fail, signal) {
   let feed = new EventFeed();
   let retry = 3_000;
-  for (;;) {
+  while (!signal.aborted) {
     const url = new URL(baseUrl);
     const resuming = feed.token !== null;
     if (resuming) url.searchParams.set('since_token', feed.token);
@@ -62,7 +65,7 @@ async function streamFeed(baseUrl, publish, fail) {
     try {
       resetTimeout();
       const response = await fetch(url, {
-        headers: { Accept: 'application/x-ndjson' }, signal: controller.signal, redirect: 'error',
+        headers: { Accept: 'application/x-ndjson' }, signal: AbortSignal.any([controller.signal, signal]), redirect: 'error',
       });
       if (!response.ok) {
         if (resuming && [400, 404, 409, 410].includes(response.status)) feed = new EventFeed();
@@ -87,13 +90,13 @@ async function streamFeed(baseUrl, publish, fail) {
       if (feed.state.end_of_updates) return;
       throw new Error('Event Feed 已断开');
     } catch (error) {
-      fail(error);
+      if (!signal.aborted) fail(error);
     } finally {
       controller.abort();
       clearTimeout(timeout);
       clearInterval(timer);
     }
-    await delay(retry);
+    await delay(retry, undefined, { signal });
     retry = Math.min(retry * 2, 30_000);
   }
 }

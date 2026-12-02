@@ -13,14 +13,14 @@
 
 ## 启动与集成
 
-需要 Node.js 22+。在仓库根目录运行。每个实例选择一个数据源，端口默认 `4173`，可通过 `--port` 调整。
+需要 Node.js 22+。在仓库根目录启动服务，端口默认 `4173`，可通过 `--port` 调整。
 
 ```sh
-# 内置演练，每 5 秒产生一次提交或判决变化
+# 启动导播台，内置演练每 5 秒产生一次提交或判决变化
 node live-board/server.mjs
 
 # 牛客公开赛时榜单，ID 可替换为该场牛客比赛链接
-node live-board/server.mjs --nowcoder 134527 --title '牛客小白月赛 132' --interval 30
+node live-board/server.mjs --nowcoder 134527 --interval 30
 
 # 赛事方提供的公开 Contest API Event Feed，地址需换成实际接口
 node live-board/server.mjs --feed-url 'https://contest.example/api/contests/station/event-feed'
@@ -29,9 +29,17 @@ node live-board/server.mjs --feed-url 'https://contest.example/api/contests/stat
 node live-board/server.mjs --feed-file './samples/event-feed.ndjson' --interval 2
 ```
 
-1. 打开 `http://127.0.0.1:4173/screen/hud` 并核对赛事名、数据源、倒计时、榜单前三名和待判数。演练模式启动后可看到「逐光」过题并从第 3 位升至第 2 位。内置文件样例是历史封榜数据，可用来检查隐判。
-2. 在同一台机器的 OBS 添加浏览器来源，使用 `http://127.0.0.1:4173/screen/hud?clean=1` 隐藏全屏按钮。初始尺寸可用 `1920×1080`。普通浏览器可直接点击全屏。榜单和队列可在各自面板内滚动。
+1. 打开 `http://127.0.0.1:4173/`。选择牛客、HTTP Event Feed、本机 NDJSON 文件或内置演练，输入所需信息后点「一键连接」。确认标题、题数和数据状态，可选择「显示实名」。
+2. 点击「一键开播」切换并打开投屏。控制台可复制 `http://127.0.0.1:4173/screen/hud?clean=1` 用作同机 OBS 浏览器来源。初始尺寸可用 `1920×1080`。普通浏览器可直接点击全屏。演练中「逐光」会过题并从第 3 位升至第 2 位。本机 NDJSON 样例可检查封榜。
 3. 赛后由赛事方导出最终 Event Feed 或 Contest Package，载入桌面 Resolver，运行「检查数据」再滚榜。`/api/snapshot` 提供直播画面使用的可见状态。赛后揭榜使用赛事方的完整 Event Feed。
+
+### 新版实现
+
+| 需求 | 实现和改动范围 | 注意事项 |
+| --- | --- | --- |
+| 比赛标题和题目同步 | 牛客适配从公开比赛页面的 `window.pageInfo.name` 取得赛事名，校对比赛 ID，每轮与排名一起同步。题目 ID、题号、标题和顺序参与分页校验和视图刷新。投屏页更新标题栏、表头、题格和逐题统计。涉及 `nowcoder.mjs`、`sources.mjs` 和 `public/app.js`。 | 标题单独读取失败时，成绩可继续更新。导播台提示继续显示最近一次成功标题。首次失败时可用 `--title` 设置备用值，否则显示带 ID 的通用标题。牛客页面结构变化时会产生提示。 |
+| 显示实名 | 适配只读取公开榜单响应中明确提供的 `realName` 或 `customInfo.realName`。服务端按导播选项投影榜单和队列显示名。涉及 `nowcoder.mjs`、`control.mjs` 和控制台。 | 每次连接默认使用队伍名，开启实名后缺少或仅含空白的实名仍显示队伍名。缺少队伍名时回退到队伍 ID。关闭时公共快照和 SSE 不传实名字段。比赛 145315 的公开榜单没有实名列，控制台会显示对应提示。 |
+| 可视化连接与开播 | `public/control.*` 提供表单、连接状态、投屏状态和 OBS 地址。`control.mjs` 将候选连接和当前投屏分开，`server.mjs` 提供控制接口和独立 SSE。 | 连接失败或同步中断会显示原因。连接新比赛时旧画面继续更新，只有成功开播才切换。浏览器拦截新标签页时，可从控制台点击「打开当前画面」。控制台监听本机回环地址。 |
 
 ### 数据源与显示口径
 
@@ -60,6 +68,7 @@ Event Feed 的封榜起点取赛事状态或比赛元数据给出的较早冻结
 - `GET /api/snapshot` 返回 `{ version: 1, revision, health, updatedAt, data }`。`health` 为 `connecting`、`ready` 或 `stale`，`updatedAt` 为最近成功同步的 Unix 毫秒时间。首次成功前 `data` 为 `null`。`GET /api/stream` 在连接时和更新时发送相同结构的 SSE 事件。
 - `data` 包含 `contest`、`source`、`problems`、`rows`、`totals` 和 `queue`。`contest` 有 `id`、`title`、`startedAt`、`endedAt` 与 `phase`。`problems` 和 `rows` 使用稳定字符串 ID，`cells[].problemId` 对应 `problems[].id`。题格缺省表示未尝试，`rank: null` 用于打星队伍。`minute` 和 `penaltyMinutes` 的单位是分钟。
 - `queue.mode` 为 `submissions` 或 `summary`。前者使用真实 `id`、`teamId`、`team`、`problem`、`status`、`verdict` 和 `minute`，后者使用 `teamId`、`team`、`problem`、`status` 和 `count`。`totals.solves` 计队伍与题目组合，`totals.attempts` 和 `totals.pending` 的计数范围见数据源约定。
+- `GET /api/control` 和 `GET /api/control/stream` 提供候选连接和在播连接的状态及统计。三个同源 `POST /api/control/*` 路由处理连接、开播和显示实名。开播与实名切换使用连接 ID，过时的操作请求会收到错误。
 
 ### 多模型协作接入点
 

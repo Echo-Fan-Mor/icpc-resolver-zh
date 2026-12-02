@@ -153,6 +153,7 @@ function renderBoard(data, animate) {
     }
     domRows = new Map();
     columnKey = key;
+    board.parentElement.scrollLeft = 0;
     animate = false;
   }
   const teamTotal = data.rows.length;
@@ -223,7 +224,13 @@ stream.onmessage = event => {
   current = next;
   if (needsRender) {
     setText(byId('contest-title'), next.data.contest.title);
+    document.title = `${next.data.contest.title} · 竞赛直播台`;
     setText(byId('source'), sourceNames[next.data.source] || next.data.source);
+    if (!sameContest) {
+      board.parentElement.scrollTop = 0;
+      queue.scrollTop = 0;
+      chart.scrollTop = 0;
+    }
     renderStats(next.data);
     renderQueue(next.data, animate);
     renderBoard(next.data, animate);

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>导播控制台 · 竞赛直播台</title>
+    <link rel="stylesheet" href="/control.css">
+    <script type="module" src="/control.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <div class="brand"><i aria-hidden="true"></i>竞赛直播台</div>
+        <div class="service" id="service" role="status">正在连接本机服务</div>
+      </div>
+    </header>
+    <main>
+      <div class="page-title">
+        <h1>导播控制台</h1>
+        <p>连接比赛并核对数据，再将画面切到投屏。</p>
+      </div>
+      <div class="layout">
+        <section class="panel" aria-labelledby="connect-title">
+          <h2 id="connect-title">连接比赛</h2>
+          <form id="connect-form">
+            <label for="source-kind">数据源</label>
+            <select id="source-kind" name="kind">
+              <option value="nowcoder">牛客公开赛时榜单</option>
+              <option value="feed-url">HTTP Event Feed</option>
+              <option value="feed-file">本机 NDJSON 文件</option>
+              <option value="demo">内置演练</option>
+            </select>
+            <div class="source-value" id="source-value">
+              <label for="source-input" id="value-label">比赛 ID 或链接</label>
+              <input id="source-input" name="value" autocomplete="off" spellcheck="false" placeholder="例如 145315" required aria-describedby="source-help">
+              <p class="muted small" id="source-help">可直接粘贴牛客公开比赛页链接。</p>
+            </div>
+            <button type="submit" class="button primary" id="connect" disabled>一键连接</button>
+          </form>
+          <div class="connection">
+            <div class="connection-heading">
+              <h3>连接结果</h3>
+              <span class="pill" id="connection-state" role="status">等待连接</span>
+            </div>
+            <p class="contest-title" id="candidate-title">暂无比赛</p>
+            <p class="muted small" id="candidate-source"></p>
+            <p class="message" id="connection-message" hidden></p>
+            <p class="message warning" id="title-notice" hidden></p>
+            <dl class="metrics" id="candidate-metrics" hidden>
+              <div><dt>参赛队伍</dt><dd id="team-total">0</dd></div>
+              <div><dt>题目</dt><dd id="problem-total">0</dd></div>
+              <div><dt>总过题</dt><dd id="solve-total">0</dd></div>
+            </dl>
+            <div class="names" id="name-options" hidden>
+              <label for="names">
+                <input type="checkbox" id="names" aria-describedby="names-help">
+                <span>显示实名</span>
+              </label>
+              <p class="muted small" id="names-help"></p>
+            </div>
+          </div>
+        </section>
+        <section class="panel broadcast" aria-labelledby="air-title">
+          <h2 id="air-title">投屏画面</h2>
+          <div class="air-status">
+            <span class="pill" id="air-state" role="status">未开播</span>
+            <p class="contest-title" id="air-contest">暂无投屏画面</p>
+            <p class="muted small" id="air-updated"></p>
+            <p class="message warning" id="air-error" hidden></p>
+            <button type="button" class="link-button" id="hide-live-names" hidden>隐藏当前画面实名</button>
+          </div>
+          <p class="muted small" id="air-help">连接成功即可开播。</p>
+          <button type="button" class="button primary" id="start" disabled>一键开播</button>
+          <div class="output" id="output" hidden>
+            <label for="obs-url">OBS 浏览器来源</label>
+            <div class="output-address">
+              <input type="url" id="obs-url" readonly>
+              <button type="button" class="button" id="copy">复制</button>
+            </div>
+            <a href="/screen/hud" target="_blank" rel="noopener">打开当前画面</a>
+          </div>
+        </section>
+      </div>
+      <p id="feedback" class="message action-feedback" role="status" hidden></p>
+    </main>
+  </body>
+</html>
