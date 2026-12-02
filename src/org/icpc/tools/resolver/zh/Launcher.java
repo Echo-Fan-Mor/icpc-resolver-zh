@@ -333,6 +333,12 @@ public final class Launcher {
     }
 
     private void loadDemo() {
+        Path demoPackage = appDirectory.resolve("samples/logo-demo");
+        if (Files.isRegularFile(demoPackage.resolve("event-feed.ndjson"))) {
+            source.setText(demoPackage.toString());
+            setStatus("已载入校徽投屏演练赛。包含中文队名、学校校徽、封榜后提交和奖项。", false);
+            return;
+        }
         Path demoFile = appDirectory.resolve("samples/event-feed.ndjson");
         if (!Files.isRegularFile(demoFile)) {
             setStatus("找不到随包提供的示例数据。", true);

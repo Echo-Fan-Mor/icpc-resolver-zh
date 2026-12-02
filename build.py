@@ -90,7 +90,7 @@ def prepare_sources(upstream, workspace):
     run("tar", "-xf", archive, "-C", engine)
     git_environment = {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace)}
     for patch in ("zh-CN.patch", "dual-board.patch", "score-only.patch", "scoreboard-bands.patch",
-                  "projection-styles.patch"):
+                  "projection-styles.patch", "local-feed-media.patch"):
         run("git", "apply", ROOT / "patches" / patch, cwd=engine, env=git_environment)
     for resource in sorted((ROOT / "translations").rglob("*.properties")):
         target = engine / resource.relative_to(ROOT / "translations")
@@ -196,14 +196,15 @@ def source_archive(workspace, tag):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", type=Path, default=ROOT / "icpctools-upstream")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist", help="指定产物目录，默认使用 dist/")
     parser.add_argument("--mac-app", action="store_true", help="在 macOS 上打包自带 Java 的 .app")
     parser.add_argument("--windows", action="store_true", help="打包 Windows x64 离线 ZIP，可在 macOS 上构建")
     parser.add_argument("--source-archive", metavar="TAG", help="同时打包 Git 标签对应的完整源码 ZIP")
     options = parser.parse_args()
     if options.source_archive and not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", options.source_archive):
         parser.error("--source-archive 需要形如 v1.0.1 的 Git 标签")
-    dist = ROOT / "dist"
-    dist.mkdir(exist_ok=True)
+    dist = options.output_dir.resolve()
+    dist.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".build-", dir=dist) as temp:
         workspace = Path(temp).resolve()
         source = source_archive(workspace, options.source_archive) if options.source_archive else None

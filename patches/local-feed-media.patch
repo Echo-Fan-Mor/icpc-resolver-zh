@@ -1,0 +1,77 @@
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java b/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java
+@@ -62,6 +62,7 @@
+ 	private static final String CACHE_PREFIX = "org.icpc.tools.cache.";
+ 	private static final String CACHE_FILE = ".cache";
+ 	private static final String CACHE_VERSION = "ICPC Tools Cache v1.0";
++	private static final List<String> PACKAGE_FEEDS = List.of("event-feed.ndjson", "event-feed.json", "events.xml");
+ 
+ 	private static final String LOGO = "logo";
+ 	private static final String PHOTO = "photo";
+@@ -173,7 +174,8 @@
+ 			}
+ 			if (file.isFile()) {
+ 				eventFeedFile = file;
+-				root = cacheFolder;
++				File packageFolder = localFeedPackageFolder(file);
++				root = packageFolder == null ? cacheFolder : packageFolder;
+ 			} else {
+ 				root = file;
+ 				if (!root.exists()) {
+@@ -198,6 +200,17 @@
+ 			defaultPerson.setPhoto(list);
+ 
+ 		instance = this;
++	}
++
++	private static File localFeedPackageFolder(File feed) {
++		if (!PACKAGE_FEEDS.contains(feed.getName()))
++			return null;
++		File parent = feed.getAbsoluteFile().getParentFile();
++		for (String folder : List.of("organizations", "teams", "persons", "contest")) {
++			if (new File(parent, folder).isDirectory())
++				return parent;
++		}
++		return null;
+ 	}
+ 
+ 	public static Contest loadContest(File file, IContestListener listener) throws Exception {
+@@ -322,7 +335,7 @@
+ 			return ref.file;
+ 
+ 		if (eventFeedFile != null) {
+-			// only loading from a local event feed, no resources on disk
++			// Local package media get file references during import.
+ 			return null;
+ 		}
+ 
+@@ -765,11 +778,11 @@
+ 		// load event feed
+ 		File feedFile = eventFeedFile;
+ 		if (feedFile == null && root != null) {
+-			feedFile = new File(root, "event-feed.ndjson");
+-			if (!feedFile.exists())
+-				feedFile = new File(root, "event-feed.json");
+-			if (!feedFile.exists())
+-				feedFile = new File(root, "events.xml");
++			for (String name : PACKAGE_FEEDS) {
++				feedFile = new File(root, name);
++				if (feedFile.exists())
++					break;
++			}
+ 		}
+ 		if (!feedFile.exists()) {
+ 			if (eventFeedFile != null || root != null)
+@@ -1215,10 +1228,8 @@
+ 	}
+ 
+ 	public void attachLocalResources(IContestObject obj) {
+-		if (eventFeedFile != null) {
+-			// source is only reading from an event feed, no local resources
++		if (eventFeedFile != null && root.equals(cacheFolder))
+ 			return;
+-		}
+ 		updateCache(obj.getType(), obj.getId());
+ 		if (obj instanceof Info) {
+ 			Info info = (Info) obj;

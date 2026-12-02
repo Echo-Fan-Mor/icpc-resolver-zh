@@ -17,6 +17,7 @@
 | 运行包 | 启动方式 | 运行环境 |
 | --- | --- | --- |
 | Windows x64 离线包（`*-windows-x64.zip`） | 双击 `Start-Resolver.bat` | 内置 Temurin Java 和 Noto Sans CJK SC 中文字体 |
+| macOS Apple 芯片包（`*-macos-arm64.zip`） | 解压后打开 `ICPC 滚榜.app` | Apple 芯片，内置 Java |
 | 通用便携包（`ICPC-Resolver-ZH-2.7.1470.zip`） | Windows 双击 `Start-Resolver.bat`。macOS 或桌面 Linux 运行 `./启动滚榜.command` | Java 17 或更高版本 |
 
 1. 点 **载入示例**，使用内置的中文演练赛。正式使用时，点 **选择…** 打开已完赛的 Event Feed（`.ndjson`、`.json`、`.xml`）或已解压的 Contest Package 目录。
@@ -76,13 +77,13 @@ Windows 使用独立投影屏时，可先按 `Win+P` 选择「扩展」，再点
 
 | 数据 | 适用场景 |
 | --- | --- |
-| [中文演练赛](samples/event-feed.ndjson) | 4 支队伍，适合初次滚榜。点「载入示例」即可打开。 |
-| [校徽投屏演练赛](samples/logo-demo/) | 4 所虚构学校。点「选择…」打开整个 `samples/logo-demo` 目录，可检查经典和深浅外榜的校徽显示。 |
+| [校徽投屏演练赛](samples/logo-demo/) | 4 所虚构学校。点「载入示例」即可打开，可检查经典和深浅外榜的校徽显示。 |
+| [中文演练赛](samples/event-feed.ndjson) | 4 支队伍的单文件样例，可用「选择…」打开。 |
 | [牛客小白月赛 132](samples/nowcoder-134527.ndjson) | 12 名选手、89 条计榜提交，适合演练牛客单榜。 |
 | [雏鸟杯合并榜](samples/nowcoder-141369-dual.ndjson) | 82 名正式选手、88 名打星选手，适合演练 IOI 得分赛与打星混排。 |
 | [雏鸟杯正式榜](samples/nowcoder-141369-formal.ndjson) 与 [打星榜](samples/nowcoder-141369-star.ndjson) | 配对使用，演练「合并双榜」。 |
 
-比赛包的校徽放在 `organizations/<学校 ID>/logo.png`。也可同时提供 `logo.light.png` 和 `logo.dark.png`，分别用于浅色和深色底。
+比赛包的校徽放在 `organizations/<学校 ID>/logo.png`。也可同时提供 `logo.light.png` 和 `logo.dark.png`，分别用于浅色和深色底。选择整个比赛包目录，或直接选择包内的 `event-feed.ndjson`，均可加载本地校徽。
 
 <details>
 <summary>牛客样例的数据来源与计分口径</summary>
@@ -114,7 +115,18 @@ python3 build.py
 | `python3 build.py --mac-app` | 在 macOS 上另生成自带 Java、可直接打开的 `ICPC 滚榜.app` |
 | `python3 build.py --source-archive TAG` | 另生成源码 ZIP。将 `TAG` 换成要打包的本地 Git 标签。 |
 
+运行包文件名中的 `2.7.1470` 是上游引擎版本。GitHub Release 的 `v1.x` 标签标识中文版的发行版本。本地验证可用 `python3 build.py --output-dir dist/local`，并按需加上 `--windows` 或 `--mac-app`，将新产物存到单独目录。发布时，从目标标签对应的工作树构建运行包和源码包。
+
 首次构建 Windows 离线包时，构建脚本会下载并校验 Java 和字体，缓存到 `build/windows-deps/`。两者的许可证均随包分发。[Temurin 25.0.5.1+2](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5.1%2B2) · [Noto Sans CJK SC 2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)
+
+### 仓库目录
+
+| 路径 | 内容 |
+| --- | --- |
+| `src/` | 中文启动器、数据检查、双榜合并和牛客头像下载 |
+| `patches/`、`translations/` | 上游 Resolver 补丁和中文资源 |
+| `scripts/`、`samples/` | 启动脚本和演练数据，随运行包分发 |
+| `icpctools-upstream/`、`build/`、`dist/` | 本地上游源码、构建缓存和打包产物，由 Git 忽略 |
 
 ## 问题反馈
 
