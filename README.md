@@ -4,6 +4,16 @@
 
 [下载最新版](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/latest) · [快速上手](#快速上手) · [从源码构建](#从源码构建)
 
+## 竞赛直播台
+
+仓库的 `live-board/` 提供浏览器投屏画面，同屏显示过题统计、提交队列和实时榜单。安装 Node.js 22 或更高版本后，可用以下命令从仓库根目录启动演练。
+
+```sh
+node live-board/server.mjs
+```
+
+打开 [本机直播画面](http://127.0.0.1:4173/screen/hud)。正式比赛可接入牛客公开 ICPC 赛时榜单或 ICPC Event Feed。[数据源配置、OBS 集成与实施文档](docs/live-board.md)
+
 ## 主要功能
 
 - **中文投屏与颁奖**支持浅色外榜、深色外榜和经典榜单，以及跳过颁奖页和队伍照片的「只滚榜」模式。
