@@ -30,7 +30,7 @@ enum EngineAction {
 
 final class EngineProcess {
     enum ScoreboardStyle {
-        BOARD("外榜（浅色）"), CLASSIC("经典");
+        BOARD("外榜（浅色）"), BOARD_DARK("外榜（深色）"), CLASSIC("经典");
 
         private final String label;
 

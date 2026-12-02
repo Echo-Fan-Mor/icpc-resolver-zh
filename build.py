@@ -89,7 +89,8 @@ def prepare_sources(upstream, workspace):
     engine.mkdir()
     run("tar", "-xf", archive, "-C", engine)
     git_environment = {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace)}
-    for patch in ("zh-CN.patch", "dual-board.patch", "score-only.patch", "scoreboard-bands.patch"):
+    for patch in ("zh-CN.patch", "dual-board.patch", "score-only.patch", "scoreboard-bands.patch",
+                  "projection-styles.patch"):
         run("git", "apply", ROOT / "patches" / patch, cwd=engine, env=git_environment)
     for resource in sorted((ROOT / "translations").rglob("*.properties")):
         target = engine / resource.relative_to(ROOT / "translations")

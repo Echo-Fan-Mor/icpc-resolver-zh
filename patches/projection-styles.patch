@@ -1,0 +1,540 @@
+diff --git a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
+--- a/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
++++ b/PresContest/src/org/icpc/tools/presentation/contest/internal/scoreboard/AbstractScoreboardPresentation.java
+@@ -13,6 +13,7 @@
+ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
+ 
+ import org.icpc.tools.contest.model.ContestUtil;
+ import org.icpc.tools.contest.model.IAward;
+@@ -78,7 +79,7 @@
+ 	 */
+ 	private final Map<String, Animator> teamYmap = new HashMap<>();
+ 
+-	protected final Map<String, BufferedImage> teamRowImages = new HashMap<>();
++	protected final Map<String, BufferedImage> teamRowImages = new ConcurrentHashMap<>();
+ 
+ 	@Override
+ 	protected void setup() {
+@@ -599,8 +600,9 @@
+ 	}
+ 
+ 	protected BufferedImage getSmallTeamLogo(ITeam team, boolean forceLoad) {
+-		String id = team.getId();
+-		BufferedImage smImg = teamRowImages.get(id);
++		String mode = getModeTag();
++		String key = team.getId() + "/" + mode;
++		BufferedImage smImg = teamRowImages.get(key);
+ 		if (smImg != null || !forceLoad)
+ 			return smImg;
+ 
+@@ -608,9 +610,9 @@
+ 		if (org == null)
+ 			return null;
+ 
+-		smImg = org.getLogoImage((int) rowHeight - 10, (int) rowHeight - 10, getModeTag(), true, true);
++		smImg = org.getLogoImage((int) rowHeight - 10, (int) rowHeight - 10, mode, true, true);
+ 		if (smImg != null)
+-			teamRowImages.put(id, smImg);
++			teamRowImages.put(key, smImg);
+ 		return smImg;
+ 	}
+ 
+diff --git a/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+--- a/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
++++ b/Resolver/src/org/icpc/tools/resolver/ResolverScoreboardPresentation.java
+@@ -17,32 +17,42 @@
+ import org.icpc.tools.contest.model.IStanding;
+ import org.icpc.tools.contest.model.ITeam;
+ import org.icpc.tools.contest.model.Status;
++import org.icpc.tools.contest.model.internal.FileReference;
+ import org.icpc.tools.contest.model.resolver.SelectType;
+ import org.icpc.tools.contest.model.util.AwardUtil;
+ import org.icpc.tools.presentation.contest.internal.ICPCFont;
+-import org.icpc.tools.presentation.contest.internal.TextImage;
++import org.icpc.tools.presentation.contest.internal.ShadedRectangle;
+ import org.icpc.tools.presentation.contest.internal.nls.Messages;
+ import org.icpc.tools.presentation.contest.internal.scoreboard.ScoreboardPresentation;
+ 
+ /** Projection scoreboard with the resolver's existing scroll and reveal animations. */
+ class ResolverScoreboardPresentation extends ScoreboardPresentation {
+-	private static final Color INK = new Color(0x162433);
+-	private static final Color MUTED = new Color(0x47596D);
+-	private static final Color CANVAS = new Color(0xF0F4F9);
+-	private static final Color TABLE_HEADER = new Color(0xE1EAF4);
+-	private static final Color EDGE = new Color(0xD5E0EB);
+-	private static final Color ACCENT = new Color(0x1665A9);
+-	private static final Color STRIPE = new Color(0xF8FAFD);
+-	private static final Color NEUTRAL = new Color(0xE8EEF5);
+-	private static final Color GOLD = new Color(0xFBE3A1);
+-	private static final Color SILVER = new Color(0xD9E4F0);
+-	private static final Color BRONZE = new Color(0xEEC8A9);
+-	private static final Color SOLVED = new Color(0xD7EFCF);
+-	private static final Color FIRST = new Color(0x9FD596);
+-	private static final Color FAILED = new Color(0xF7DDE1);
+-	private static final Color PENDING = new Color(0xFFE9AE);
+-
+-	private final boolean boardStyle = "BOARD".equals(System.getProperty("resolver.zh.scoreboard"));
++	private record Palette(Color canvas, Color tableHeader, Color row, Color stripe, Color edge,
++			Color ink, Color muted, Color accent, Color focus, Color firstFocus, Color firstOutline,
++			Color activeOutline, Color neutral, Color gold, Color silver, Color bronze,
++			Color solved, Color first, Color failed, Color pending) { }
++
++	private static final Palette LIGHT = new Palette(
++			new Color(0xF0F4F9), new Color(0xE1EAF4), Color.WHITE, new Color(0xF8FAFD), new Color(0xD5E0EB),
++			new Color(0x162433), new Color(0x47596D), new Color(0x1665A9), new Color(0xDCECFB),
++			new Color(0xE4F4DD), new Color(0x397642), new Color(0xA86407), new Color(0xE8EEF5),
++			new Color(0xFBE3A1), new Color(0xD9E4F0), new Color(0xEEC8A9), new Color(0xD7EFCF),
++			new Color(0x9FD596), new Color(0xF7DDE1), new Color(0xFFE9AE));
++	private static final Palette DARK = new Palette(
++			new Color(0x101923), new Color(0x233549), new Color(0x172334), new Color(0x1B2A3C), new Color(0x32465D),
++			new Color(0xEFF5FC), new Color(0xC5D6E8), new Color(0x70C8FF), new Color(0x264563),
++			new Color(0x244B40), new Color(0x76DFAB), new Color(0xFFCE71), new Color(0x283A4D),
++			new Color(0x674C1E), new Color(0x465C73), new Color(0x643F2A), new Color(0x20533F),
++			new Color(0x277457), new Color(0x612D44), new Color(0x60491F));
++	private static final Palette CLASSIC = new Palette(
++			Color.BLACK, new Color(0x181818), new Color(0x111111), new Color(0x292929), new Color(0x3C3C3C),
++			Color.WHITE, new Color(0xD0D0D0), new Color(0xE8E8E8), new Color(0x3A3A3A),
++			new Color(0x26452D), new Color(0x9FDF9D), new Color(0xFFE867), new Color(0x252525),
++			LIGHT.gold(), LIGHT.silver(), LIGHT.bronze(), DARK.solved(), DARK.first(), DARK.failed(), DARK.pending());
++
++	private final boolean boardStyle;
++	private final boolean darkBoard;
++	private volatile Palette palette;
+ 	private final boolean medalBands;
+ 	private final boolean solvedBands;
+ 	private final int[] medals;
+@@ -61,6 +71,10 @@
+ 	private int padding;
+ 
+ 	ResolverScoreboardPresentation(IContest contest) {
++		String style = System.getProperty("resolver.zh.scoreboard");
++		darkBoard = "BOARD_DARK".equals(style);
++		boardStyle = darkBoard || "BOARD".equals(style);
++		palette = darkBoard ? DARK : boardStyle ? LIGHT : CLASSIC;
+ 		String rankBand = System.getProperty("resolver.zh.rankBand", "OFF");
+ 		medalBands = "MEDALS".equals(rankBand) || "BOTH".equals(rankBand);
+ 		solvedBands = "SOLVED".equals(rankBand) || "BOTH".equals(rankBand);
+@@ -76,28 +90,43 @@
+ 
+ 	@Override
+ 	protected BufferedImage createHeaderImage() {
+-		return boardStyle ? null : super.createHeaderImage();
++		return null;
++	}
++
++	@Override
++	public void setProperty(String value) {
++		super.setProperty(value);
++		if (!boardStyle && value != null && value.startsWith("lightMode:"))
++			palette = isLightMode() ? LIGHT : CLASSIC;
++	}
++
++	@Override
++	public String getModeTag() {
++		return palette == LIGHT ? FileReference.TAG_LIGHT : FileReference.TAG_DARK;
+ 	}
+ 
+ 	@Override
+ 	protected void setup() {
+ 		super.setup();
+-		if (!boardStyle)
+-			return;
+-
+-		mastheadHeight = Math.max(35, height * 11 / 100);
+-		headerHeight = mastheadHeight + Math.max(18, height / 19);
++		IContest contest = getContest();
++		if (contest == null)
++			return;
++
++		mastheadHeight = boardStyle ? Math.max(35, height * 11 / 100) : 0;
++		headerHeight = mastheadHeight + (boardStyle ? Math.max(18, height / 19) : Math.max(24, height / 20));
+ 		rowHeight = (height - headerHeight) / (float) teamsPerScreen;
+ 
+ 		left = Math.max(6, Math.min(width, height) / 29);
+ 		right = width - left;
+ 		int tableWidth = right - left;
+-		int numProblems = getContest().getNumProblems();
+-		int problemsWidth = Math.min(tableWidth * 55 / 100, numProblems * (int) (rowHeight * 1.6f));
++		int numProblems = contest.getNumProblems();
++		int problemsWidth = boardStyle
++				? Math.min(tableWidth * 55 / 100, numProblems * (int) (rowHeight * 1.6f))
++				: Math.min(tableWidth * 62 / 100, numProblems * (int) (rowHeight * 3.6f));
+ 		problemsStart = right - problemsWidth;
+ 		padding = Math.max(4, (int) (rowHeight / 6));
+ 		rankEnd = left + tableWidth * 7 / 100;
+-		boolean passFail = isPassFail(getContest());
++		boolean passFail = isPassFail(contest);
+ 		teamEnd = problemsStart - tableWidth * (passFail ? 17 : 10) / 100;
+ 		solvedEnd = problemsStart - tableWidth * 9 / 100;
+ 		float bodySize = Math.max(8, Math.min(rowHeight * 0.36f, tableWidth * 0.023f));
+@@ -105,30 +134,32 @@
+ 		rowFont = ICPCFont.deriveFont(Font.BOLD, bodySize);
+ 		detailFont = ICPCFont.deriveFont(Font.PLAIN, bodySize * 0.8f);
+ 		headerFont = ICPCFont.deriveFont(Font.BOLD, Math.min(bodySize, (headerHeight - mastheadHeight) * 0.44f));
++		float resultScale = boardStyle ? (passFail ? 0.42f : 0.3f) : 0.55f;
+ 		float resultSize = numProblems == 0 ? bodySize
+-				: Math.min(bodySize * 0.83f, problemsWidth * (passFail ? 0.42f : 0.3f) / numProblems);
++				: Math.min(bodySize * 0.83f, problemsWidth * resultScale / numProblems);
+ 		resultFont = ICPCFont.deriveFont(Font.BOLD, Math.max(1, resultSize));
+ 	}
+ 
+ 	@Override
+ 	public void paint(Graphics2D g) {
+-		if (boardStyle) {
+-			g.setColor(CANVAS);
+-			g.fillRect(0, 0, width, height);
+-		}
++		g.setColor(palette.canvas());
++		g.fillRect(0, 0, width, height);
+ 		super.paint(g);
+ 	}
+ 
+ 	@Override
+ 	protected void paintHeader(Graphics2D g) {
+-		if (!boardStyle) {
+-			super.paintHeader(g);
+-			return;
+-		}
+-
+ 		IContest contest = getContest();
++		if (contest == null)
++			return;
++		if (boardStyle)
++			paintMasthead(g, contest);
++		paintColumnHeaders(g, contest);
++	}
++
++	private void paintMasthead(Graphics2D g, IContest contest) {
+ 		String name = contest.getName();
+-		g.setColor(INK);
++		g.setColor(palette.ink());
+ 		g.setFont(contestFont);
+ 		drawText(g, name == null || name.isBlank() ? Messages.titleCurrentStandings : name,
+ 				left, right, mastheadHeight * 37 / 100, false);
+@@ -138,28 +169,31 @@
+ 		int legendX = left;
+ 		if (medalBands) {
+ 			if (medals[0] > 0)
+-				legendX = drawKey(g, legendX, legendY, GOLD, "金牌席位");
++				legendX = drawKey(g, legendX, legendY, palette.gold(), "金牌席位");
+ 			if (medals[1] > 0)
+-				legendX = drawKey(g, legendX, legendY, SILVER, "银牌席位");
++				legendX = drawKey(g, legendX, legendY, palette.silver(), "银牌席位");
+ 			if (medals[2] > 0)
+-				legendX = drawKey(g, legendX, legendY, BRONZE, "铜牌席位");
++				legendX = drawKey(g, legendX, legendY, palette.bronze(), "铜牌席位");
+ 		}
+ 		if (solvedBands)
+ 			legendX = drawKey(g, legendX, legendY, solvedBand(1), "队名同色同过题数");
+ 		if (hasUnofficial)
+-			legendX = drawKey(g, legendX, legendY, NEUTRAL, "★ 打星");
+-		legendX = drawKey(g, legendX, legendY, FIRST, "首解");
+-		legendX = drawKey(g, legendX, legendY, SOLVED, "通过");
+-		legendX = drawKey(g, legendX, legendY, FAILED, "未通过");
+-		drawKey(g, legendX, legendY, PENDING, "待揭晓");
+-
+-		g.setColor(ACCENT);
++			legendX = drawKey(g, legendX, legendY, palette.neutral(), "★ 打星");
++		legendX = drawKey(g, legendX, legendY, palette.first(), "首解");
++		legendX = drawKey(g, legendX, legendY, palette.solved(), "通过");
++		legendX = drawKey(g, legendX, legendY, palette.failed(), "未通过");
++		drawKey(g, legendX, legendY, palette.pending(), "待揭晓");
++
++		g.setColor(palette.accent());
+ 		g.fillRect(left, mastheadHeight - 3, right - left, 3);
+-		g.setColor(TABLE_HEADER);
++	}
++
++	private void paintColumnHeaders(Graphics2D g, IContest contest) {
++		g.setColor(palette.tableHeader());
+ 		g.fillRect(left, mastheadHeight, right - left, headerHeight - mastheadHeight);
+ 		int y = (mastheadHeight + headerHeight) / 2;
+ 		g.setFont(headerFont);
+-		g.setColor(INK);
++		g.setColor(palette.ink());
+ 		drawText(g, Messages.rank, left, rankEnd, y, true);
+ 		drawText(g, Messages.name, rankEnd + padding, teamEnd - padding, y, false);
+ 		if (isPassFail(contest)) {
+@@ -174,13 +208,17 @@
+ 			int x = problemX(i, problems.length);
+ 			int end = problemX(i + 1, problems.length);
+ 			Color color = problems[i].getColorVal();
+-			if (color != null) {
+-				// Keep dark lettering legible even when the imported problem color is very dark.
+-				g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 75));
++			if (boardStyle && color != null) {
++				// Let imported problem colors tint the header while keeping labels readable.
++				g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), darkBoard ? 55 : 75));
+ 				g.fillRect(x + 1, mastheadHeight, end - x - 1, headerHeight - mastheadHeight);
+ 			}
+-			g.setColor(INK);
++			g.setColor(palette.ink());
+ 			drawText(g, problems[i].getLabel(), x + 2, end - 2, y, true);
++		}
++		if (!boardStyle) {
++			g.setColor(palette.edge());
++			g.drawLine(left, headerHeight - 1, right - 1, headerHeight - 1);
+ 		}
+ 	}
+ 
+@@ -193,15 +231,14 @@
+ 			return right;
+ 		g.setColor(color);
+ 		g.fillRoundRect(x, y - size / 2, size, size, 4, 4);
+-		g.setColor(MUTED);
++		g.setColor(palette.muted());
+ 		drawText(g, text, textX, end, y, false);
+ 		return end + padding * 2;
+ 	}
+ 
+ 	@Override
+ 	public void drawBackground(Graphics2D g, int row, boolean oddRow) {
+-		if (!boardStyle)
+-			super.drawBackground(g, row, oddRow);
++		// Rows paint their own background so it travels with the team during a rank change.
+ 	}
+ 
+ 	@Override
+@@ -209,38 +246,31 @@
+ 		IStanding standing = contest.getStanding(team);
+ 		String rank = team.isUnofficial() ? "★" : Integer.toString(standing.getRank());
+ 		Color medal = medalColor(standing.getOfficialPosition());
+-		if (!boardStyle) {
+-			super.drawScoreboardRow(g, contest, team, row);
+-			if (medal != null)
+-				drawClassicRank(g, rank, medal);
+-			return;
+-		}
+-
+ 		int h = Math.max(1, (int) rowHeight);
+ 		boolean selected = selectedTeamIds != null && selectedTeamIds.contains(team.getId());
+ 		boolean focused = selected || team.getId().equals(focusOnTeamId);
+ 		boolean firstToSolve = selectType == SelectType.FTS || selectType == SelectType.FTS_HIGHLIGHT;
+-		g.setColor(focused ? (firstToSolve ? new Color(0xE4F4DD) : new Color(0xDCECFB))
+-				: row % 2 == 0 ? Color.WHITE : STRIPE);
++		g.setColor(focused ? (firstToSolve ? palette.firstFocus() : palette.focus())
++				: row % 2 == 0 ? palette.row() : palette.stripe());
+ 		g.fillRect(left, 0, right - left, h);
+-		g.setColor(EDGE);
++		g.setColor(palette.edge());
+ 		g.drawLine(left, h - 1, right - 1, h - 1);
+ 
+ 		int inset = Math.max(2, h / 9);
+ 		if (medalBands) {
+-			g.setColor(medal == null ? NEUTRAL : medal);
++			g.setColor(medal == null ? palette.neutral() : medal);
+ 			g.fillRoundRect(left + inset, inset, rankEnd - left - inset * 2, h - inset * 2, inset, inset);
+ 		}
+ 		if (solvedBands) {
+ 			g.setColor(solvedBand(standing.getNumSolved()));
+ 			g.fillRoundRect(rankEnd + inset, inset, teamEnd - rankEnd - inset * 2, h - inset * 2, inset, inset);
+ 		}
+-		g.setColor(INK);
++		g.setColor(!boardStyle && medal != null ? LIGHT.ink() : palette.ink());
+ 		g.setFont(rowFont);
+ 		drawText(g, rank, left + inset, rankEnd - inset, h / 2, true);
+ 
+ 		drawTeam(g, contest, team, h);
+-		g.setColor(INK);
++		g.setColor(palette.ink());
+ 		g.setFont(rowFont);
+ 		if (isPassFail(contest)) {
+ 			drawText(g, Integer.toString(standing.getNumSolved()), teamEnd, solvedEnd, h / 2, true);
+@@ -252,16 +282,21 @@
+ 		IProblem[] problems = contest.getProblems();
+ 		for (int i = 0; i < problems.length; i++) {
+ 			boolean active = selected && problems[i].getId().equals(selectedProblemId);
+-			drawResult(g, contest.getResult(team, i), isPassFail(contest),
+-					problemX(i, problems.length), problemX(i + 1, problems.length), h, active);
++			IResult result = contest.getResult(team, i);
++			int x = problemX(i, problems.length);
++			int end = problemX(i + 1, problems.length);
++			if (boardStyle)
++				drawResult(g, result, isPassFail(contest), x, end, h, active);
++			else
++				drawClassicResult(g, contest, problems[i], result, x, end, h, active);
+ 		}
+ 		if (focused) {
+-			g.setColor(firstToSolve ? new Color(0x397642) : ACCENT);
++			g.setColor(firstToSolve ? palette.firstOutline() : palette.accent());
+ 			g.drawRect(left, 0, right - left - 1, h - 1);
+ 			g.fillRect(left, 0, 3, h);
+ 		}
+ 		if (advanceLineRow == row + 1) {
+-			g.setColor(ACCENT);
++			g.setColor(palette.accent());
+ 			g.fillRect(left, h - 2, right - left, 2);
+ 		}
+ 	}
+@@ -282,14 +317,65 @@
+ 		IOrganization organization = contest.getOrganizationById(team.getOrganizationId());
+ 		String affiliation = organization == null ? null : organization.getName();
+ 		boolean showAffiliation = affiliation != null && !affiliation.isBlank() && !affiliation.equals(name);
+-		g.setColor(INK);
++		g.setColor(palette.ink());
+ 		g.setFont(rowFont);
+ 		drawText(g, name, x, teamEnd - padding, showAffiliation ? h / 3 : h / 2, false);
+ 		if (showAffiliation) {
+-			g.setColor(MUTED);
++			g.setColor(palette.muted());
+ 			g.setFont(detailFont);
+ 			drawText(g, affiliation, x, teamEnd - padding, h * 3 / 4, false);
+ 		}
++	}
++
++	private void drawClassicResult(Graphics2D g, IContest contest, IProblem problem, IResult result, int x, int end,
++			int rowHeight, boolean active) {
++		int inset = Math.min(4, (end - x) / 10);
++		int w = end - x - inset * 2;
++		int h = Math.max(3, (rowHeight * 55) / 100);
++		if (w < 4)
++			return;
++		x += inset;
++		int y = (rowHeight - h) / 2;
++		if (result.getStatus() == Status.UNATTEMPTED)
++			ShadedRectangle.drawRoundRectPlain(g, x, y, w, h, null);
++		else
++			ShadedRectangle.drawRoundRect(g, x, y, w, h, contest, result, problem, getTimeMs(), null);
++		if (active) {
++			g.setColor(palette.activeOutline());
++			g.drawRoundRect(x, y, w - 1, h - 1, 10, 10);
++			g.drawRoundRect(x + 1, y + 1, w - 3, h - 3, 9, 9);
++		}
++		if (result.getStatus() == Status.UNATTEMPTED || result.getNumSubmissions() == 0)
++			return;
++		String text;
++		if (isPassFail(contest)) {
++			text = Integer.toString(result.getNumSubmissions());
++			if (result.getContestTime() > 0)
++				text += "-" + ContestUtil.getTime(result.getContestTime());
++		} else {
++			text = ContestUtil.formatScore(result.getScore());
++		}
++		g.setFont(resultFont);
++		g.setColor(Color.WHITE);
++		drawCompactText(g, text, x + 2, x + w - 2, rowHeight / 2);
++	}
++
++	private static void drawCompactText(Graphics2D g, String text, int start, int end, int centerY) {
++		if (text == null || text.isEmpty() || start >= end)
++			return;
++		FontMetrics fm = g.getFontMetrics();
++		int textWidth = fm.stringWidth(text);
++		int available = end - start;
++		int baseline = centerY + (fm.getAscent() - fm.getDescent()) / 2;
++		if (textWidth <= available) {
++			g.drawString(text, start + (available - textWidth) / 2, baseline);
++			return;
++		}
++		Graphics2D fitted = (Graphics2D) g.create();
++		fitted.translate(start, baseline);
++		fitted.scale(available / (double) textWidth, 1.0);
++		fitted.drawString(text, 0, 0);
++		fitted.dispose();
+ 	}
+ 
+ 	private void drawResult(Graphics2D g, IResult result, boolean passFail, int x, int end, int h, boolean active) {
+@@ -299,17 +385,17 @@
+ 		if (w < 1)
+ 			return;
+ 		Color fill = switch (status) {
+-			case SOLVED -> result.isFirstToSolve() ? FIRST : SOLVED;
+-			case FAILED -> FAILED;
+-			case SUBMITTED -> PENDING;
+-			case UNATTEMPTED -> NEUTRAL;
++			case SOLVED -> result.isFirstToSolve() ? palette.first() : palette.solved();
++			case FAILED -> palette.failed();
++			case SUBMITTED -> palette.pending();
++			case UNATTEMPTED -> palette.neutral();
+ 		};
+ 		if (status != Status.UNATTEMPTED || active) {
+ 			g.setColor(fill);
+ 			g.fillRoundRect(x + inset, inset, w, h - inset * 2, inset, inset);
+ 		}
+ 		if (active) {
+-			g.setColor(new Color(0xA86407));
++			g.setColor(palette.activeOutline());
+ 			g.drawRoundRect(x + inset, inset, w - 1, h - inset * 2 - 1, inset, inset);
+ 			g.drawRoundRect(x + inset + 1, inset + 1, w - 3, h - inset * 2 - 3, inset, inset);
+ 		}
+@@ -332,23 +418,18 @@
+ 		}
+ 
+ 		g.setFont(resultFont);
+-		g.setColor(INK);
++		g.setColor(palette.ink());
+ 		drawText(g, mark, x + inset, end - inset, h / 3, true);
+ 		drawText(g, detail, x + inset, end - inset, h * 7 / 10, true);
+ 	}
+ 
+ 	@Override
+ 	protected void drawStatsRow(Graphics2D g) {
+-		if (!boardStyle) {
+-			super.drawStatsRow(g);
+-			return;
+-		}
+-
+ 		int h = (int) rowHeight;
+-		g.setColor(TABLE_HEADER);
++		g.setColor(palette.tableHeader());
+ 		g.fillRect(left, 0, right - left, h);
+ 		g.setFont(headerFont);
+-		g.setColor(MUTED);
++		g.setColor(palette.muted());
+ 		drawText(g, "各题通过 / 待揭晓", rankEnd + padding, problemsStart - padding, h / 2, false);
+ 		g.setFont(resultFont);
+ 		IContest contest = getContest();
+@@ -371,41 +452,25 @@
+ 	private Color medalColor(int position) {
+ 		if (medalBands && position >= 0) {
+ 			if (position < medals[0])
+-				return GOLD;
++				return palette.gold();
+ 			if (position < medals[0] + medals[1])
+-				return SILVER;
++				return palette.silver();
+ 			if (position < medals[0] + medals[1] + medals[2])
+-				return BRONZE;
++				return palette.bronze();
+ 		}
+ 		return null;
+ 	}
+ 
+-	private static Color solvedBand(int solved) {
++	private Color solvedBand(int solved) {
+ 		if (solved <= 0)
+-			return NEUTRAL;
++			return palette.neutral();
+ 		// Space consecutive solved counts around the hue circle, even for very large sets.
+ 		float hue = (0.56f + (solved - 1) * 0.382f) % 1f;
++		if (darkBoard)
++			return Color.getHSBColor(hue, 0.44f + ((solved - 1) % 3) * 0.06f, 0.36f);
++		if (palette == CLASSIC)
++			return Color.getHSBColor(hue, 0.26f + ((solved - 1) % 3) * 0.04f, 0.47f);
+ 		return Color.getHSBColor(hue, 0.26f + ((solved - 1) % 3) * 0.04f, 0.97f);
+-	}
+-
+-	@Override
+-	protected Color getTeamNameBackground(IStanding standing) {
+-		// Classic keeps its white team name text.
+-		return solvedBands ? solvedBand(standing.getNumSolved()).darker().darker() : null;
+-	}
+-
+-	private void drawClassicRank(Graphics2D g, String rank, Color fill) {
+-		g.setFont(rowItalicsFont);
+-		FontMetrics fm = g.getFontMetrics();
+-		int column = fm.stringWidth("199");
+-		int rankWidth = fm.stringWidth(rank);
+-		int x = BORDER + (column - rankWidth) / 2;
+-		int inset = Math.max(2, (int) rowHeight / 12);
+-		g.setColor(fill);
+-		g.fillRoundRect(Math.min(BORDER, x) - inset, 2, Math.max(column, rankWidth) + inset * 2,
+-				Math.min((int) rowHeight - 4, fm.getHeight() + 5), inset * 2, inset * 2);
+-		g.setColor(INK);
+-		TextImage.drawString(g, rank, x, 5);
+ 	}
+ 
+ 	private static void drawText(Graphics2D g, String text, int start, int end, int y, boolean center) {
