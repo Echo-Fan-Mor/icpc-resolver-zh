@@ -1,0 +1,130 @@
+diff --git a/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java b/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java
+--- a/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java
++++ b/ContestModel/src/org/icpc/tools/contest/model/feed/DiskContestSource.java
+@@ -38,6 +38,7 @@
+ import org.icpc.tools.contest.model.TSVImporter;
+ import org.icpc.tools.contest.model.feed.ContestAPIHelper.SpecVersion;
+ import org.icpc.tools.contest.model.feed.JSONParser.JsonObject;
++import org.icpc.tools.contest.model.internal.Award;
+ import org.icpc.tools.contest.model.internal.Contest;
+ import org.icpc.tools.contest.model.internal.ContestObject;
+ import org.icpc.tools.contest.model.internal.FileReference;
+@@ -206,11 +207,49 @@
+ 		if (!PACKAGE_FEEDS.contains(feed.getName()))
+ 			return null;
+ 		File parent = feed.getAbsoluteFile().getParentFile();
++		if (new File(parent, "awards.json").isFile())
++			return parent;
+ 		for (String folder : List.of("organizations", "teams", "persons", "contest")) {
+ 			if (new File(parent, folder).isDirectory())
+ 				return parent;
+ 		}
+ 		return null;
++	}
++
++
++	public boolean hasPackageAwards() {
++		return root != null && !root.equals(cacheFolder) && new File(root, "awards.json").isFile();
++	}
++
++	/** Apply the published award list to a fully loaded local contest. */
++	public void applyPackageAwards() throws IOException {
++		if (!hasPackageAwards())
++			return;
++		List<Award> awards = new java.util.ArrayList<>();
++		java.util.Set<String> ids = new java.util.HashSet<>();
++		try {
++			Object[] entries = new JSONParser(new File(root, "awards.json")).readArray();
++			if (entries == null)
++				throw new IllegalArgumentException();
++			for (Object entry : entries) {
++				JsonObject json = (JsonObject) entry;
++				String id = (String) json.get("id");
++				if (id == null || id.isBlank() || !ids.add(id))
++					throw new IllegalArgumentException();
++				Award award = new Award();
++				for (String key : json.props.keySet()) {
++					Object value = json.get(key);
++					award.add(key, value);
++				}
++				awards.add(award);
++			}
++		} catch (RuntimeException e) {
++			throw new IOException("比赛包的 awards.json 格式无效。", e);
++		}
++		for (var award : contest.getAwards())
++			contest.remove(award);
++		for (Award award : awards)
++			contest.add(award);
+ 	}
+ 
+ 	public static Contest loadContest(File file, IContestListener listener) throws Exception {
+diff --git a/Resolver/src/org/icpc/tools/resolver/Resolver.java b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+--- a/Resolver/src/org/icpc/tools/resolver/Resolver.java
++++ b/Resolver/src/org/icpc/tools/resolver/Resolver.java
+@@ -32,6 +32,7 @@
+ import org.icpc.tools.contest.model.Scoreboard;
+ import org.icpc.tools.contest.model.TimeFilter;
+ import org.icpc.tools.contest.model.feed.ContestSource;
++import org.icpc.tools.contest.model.feed.DiskContestSource;
+ import org.icpc.tools.contest.model.feed.RESTContestSource;
+ import org.icpc.tools.contest.model.internal.Contest;
+ import org.icpc.tools.contest.model.internal.IContestModifier;
+@@ -163,6 +164,10 @@
+ 		System.out.println("     i      - Toggle additional info");
+ 	}
+ 
++	private boolean hasPackageAwards(int contestIndex) {
++		return contestSources[contestIndex] instanceof DiskContestSource disk && disk.hasPackageAwards();
++	}
++
+ 	public static void main(String[] args) {
+ 		String log = "resolver";
+ 		List<String> argList = Arrays.asList(args);
+@@ -518,6 +523,9 @@
+ 					Trace.trace(Trace.ERROR, "Could not load complete contest");
+ 			}
+ 
++			if (contestSources[con] instanceof DiskContestSource disk)
++				disk.applyPackageAwards();
++
+ 			// check for unjudged runs. if we're in test mode warn the user and delete them.
+ 			// if not in test mode, fail
+ 			int num = finalContest[con].removeUnjudgedSubmissions();
+@@ -634,7 +642,7 @@
+ 				System.exit(2);
+ 			}
+ 
+-			if (!hasAwards) {
++			if (!hasAwards && !hasPackageAwards(con)) {
+ 				Trace.trace(Trace.USER, "Generating awards");
+ 				AwardUtil.createDefaultAwards(cc);
+ 			}
+@@ -648,7 +656,7 @@
+ 			outputStats(steps, time, con);
+ 		} else {
+ 			IAward[] contestAwards = finalContest[con].getAwards();
+-			if (contestAwards == null || contestAwards.length == 0) {
++			if ((contestAwards == null || contestAwards.length == 0) && !hasPackageAwards(con)) {
+ 				Trace.trace(Trace.USER, "Generating awards");
+ 				AwardUtil.createDefaultAwards(finalContest[con]);
+ 			}
+diff --git a/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java b/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
+--- a/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
++++ b/Resolver/src/org/icpc/tools/resolver/awards/AwardUI.java
+@@ -398,6 +398,15 @@
+ 					});
+ 
+ 					contestSource.waitForContest(10000);
++					if (contestSource instanceof DiskContestSource disk) {
++						try {
++							disk.applyPackageAwards();
++						} catch (java.io.IOException e) {
++							ErrorHandler.error(e.getMessage(), e);
++							runAsync(() -> progressShell.dispose());
++							return;
++						}
++					}
+ 					if (!contest.isDoneUpdating())
+ 						ErrorHandler.error("比赛数据仍在更新，请确认已导出最终版本。");
+ 

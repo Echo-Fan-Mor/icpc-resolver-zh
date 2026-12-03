@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the desktop launcher and pinned Resolver engine with a JDK."""
+"""Build the shared Resolver engine, desktop launcher and browser console."""
 
 import argparse
 import hashlib
@@ -90,7 +90,7 @@ def prepare_sources(upstream, workspace):
     run("tar", "-xf", archive, "-C", engine)
     git_environment = {**os.environ, "GIT_CEILING_DIRECTORIES": str(workspace)}
     for patch in ("zh-CN.patch", "dual-board.patch", "score-only.patch", "scoreboard-bands.patch",
-                  "projection-styles.patch", "local-feed-media.patch"):
+                  "projection-styles.patch", "local-feed-media.patch", "package-awards.patch"):
         run("git", "apply", ROOT / "patches" / patch, cwd=engine, env=git_environment)
     for resource in sorted((ROOT / "translations").rglob("*.properties")):
         target = engine / resource.relative_to(ROOT / "translations")
@@ -125,6 +125,8 @@ def build(upstream, workspace, app):
     shutil.copy2(engine / "LICENSE", app / "LICENSE")
     shutil.copy2(ROOT / "README.md", app / "README.md")
     shutil.copytree(ROOT / "samples", app / "samples")
+    shutil.copytree(ROOT / "live-board", app / "live-board", ignore=shutil.ignore_patterns("test"))
+    shutil.copytree(ROOT / "docs", app / "docs")
     for script in (ROOT / "scripts").iterdir():
         destination = app / script.name
         if script.suffix == ".bat":
@@ -193,12 +195,25 @@ def source_archive(workspace, tag):
     return Path(shutil.make_archive(str(workspace / f"{name}-source"), "zip", staging, name))
 
 
+def install_directory(staged, target):
+    backup = staged.with_name("previous-" + staged.name)
+    if target.exists():
+        target.rename(backup)
+    try:
+        staged.rename(target)
+    except OSError:
+        if backup.exists():
+            backup.rename(target)
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", type=Path, default=ROOT / "icpctools-upstream")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "dist", help="指定产物目录，默认使用 dist/")
     parser.add_argument("--mac-app", action="store_true", help="在 macOS 上打包自带 Java 的 .app")
     parser.add_argument("--windows", action="store_true", help="打包 Windows x64 离线 ZIP，可在 macOS 上构建")
+    parser.add_argument("--unpacked", action="store_true", help="生成可直接运行的 ICPC-Resolver-ZH 目录代替通用 ZIP")
     parser.add_argument("--source-archive", metavar="TAG", help="同时打包 Git 标签对应的完整源码 ZIP")
     options = parser.parse_args()
     if options.source_archive and not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", options.source_archive):
@@ -216,23 +231,18 @@ def main():
                 "--mac-package-identifier", "org.icpc.tools.resolver.zh",
                 "--jlink-options", "--strip-debug --no-header-files --no-man-pages",
                 "--add-modules", "java.se,jdk.crypto.ec,jdk.localedata,jdk.unsupported")
-        archive = Path(shutil.make_archive(str(workspace / f"ICPC-Resolver-ZH-{VERSION}"), "zip", workspace,
-                                           portable.name))
         if options.windows:
             windows = windows_archive(workspace, portable)
             windows.replace(dist / windows.name)
         if options.mac_app:
             app = dist / "ICPC 滚榜.app"
-            backup = workspace / "previous.app"
-            if app.exists():
-                app.rename(backup)
-            try:
-                (workspace / app.name).rename(app)
-            except OSError:
-                if backup.exists():
-                    backup.rename(app)
-                raise
-        archive.replace(dist / archive.name)
+            install_directory(workspace / app.name, app)
+        if options.unpacked:
+            install_directory(portable, dist / portable.name)
+        else:
+            archive = Path(shutil.make_archive(str(workspace / f"ICPC-Resolver-ZH-{VERSION}"), "zip", workspace,
+                                               portable.name))
+            archive.replace(dist / archive.name)
         if source is not None:
             source.replace(dist / source.name)
 

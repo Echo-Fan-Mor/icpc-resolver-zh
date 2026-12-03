@@ -1,3 +1,5 @@
+import { assignDisplayRanks } from './ranking.mjs';
+
 const MINUTE = 60_000;
 const entityTypes = new Set(['problems', 'teams', 'organizations', 'submissions', 'judgements', 'judgement-types']);
 
@@ -152,23 +154,18 @@ export class EventFeed {
       }
     }
     const rows = [...standings.values()].sort((a, b) => rankOrder(a, b) || compareIds(a.id, b.id));
-    let rank = 0;
-    let official = 0;
-    let previous = null;
+    assignDisplayRanks(rows, (a, b) => rankOrder(a, b) === 0);
     for (const row of rows) {
-      if (row.unofficial) row.rank = null;
-      else {
-        official++;
-        if (!previous || rankOrder(row, previous)) rank = official;
-        row.rank = rank;
-        previous = row;
-      }
       row.cells = [...row.cells.values()];
       delete row.lastSolve;
     }
     const phase = frozen ? 'frozen' : endedAt !== null && now >= endedAt ? 'ended' : startedAt !== null && now >= startedAt ? 'running' : 'scheduled';
+    const finalized = timestamp(this.state.finalized) !== null;
+    const revealReady = finalized && [...this.objects.get('submissions').keys()]
+      .every(id => types.has(String(judgements.get(id)?.item.judgement_type_id)));
     return {
       contest: { id: String(contest.id), title: contest.name, startedAt, endedAt, phase }, source,
+      revealReady,
       problems: [...problemStats.values()], rows, totals: { solves, attempts: submissions.length, pending },
       queue: { mode: 'submissions', entries: queue.slice(-40).reverse() },
     };

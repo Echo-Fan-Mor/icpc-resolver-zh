@@ -1,13 +1,19 @@
+import { createOperatorView } from './operator-view.js';
+
 const byId = id => document.getElementById(id);
 const kind = byId('source-kind');
 const input = byId('source-input');
 const names = byId('names');
+const rankUnofficial = byId('rank-unofficial');
+const rankLiveUnofficial = byId('rank-live-unofficial');
 const obsUrl = byId('obs-url');
-const kinds = { nowcoder: '牛客公开赛时榜单', 'feed-url': 'HTTP Event Feed', 'feed-file': '本机 NDJSON 文件', demo: '内置演练' };
+const revealModeInput = byId('reveal-mode');
+const revealModeLabels = { scoreboard: '只滚榜', ceremony: '完整颁奖' };
+const kinds = { nowcoder: '牛客公开赛时榜单', 'feed-url': 'HTTP Event Feed', 'feed-file': '本机文件', demo: '内置演练' };
 const fields = {
   nowcoder: ['比赛 ID 或链接', '例如 145315', '可直接粘贴牛客公开比赛页链接。'],
   'feed-url': ['Event Feed 地址', 'https://…/event-feed', '使用赛事方提供的公开 HTTP(S) 接口。'],
-  'feed-file': ['本机文件路径', '例如 ./samples/event-feed.ndjson', '可填写绝对路径或相对启动目录的路径。'],
+  'feed-file': ['本机数据路径', '例如 ./samples/event-feed.ndjson', '直播使用 NDJSON。揭榜也支持 JSON、XML 和比赛包目录。'],
 };
 const displayTime = new Intl.DateTimeFormat('zh-CN', { timeStyle: 'medium', hourCycle: 'h23' });
 const count = new Intl.NumberFormat('zh-CN');
@@ -15,6 +21,19 @@ let state = { candidate: null, live: null };
 let connected = false;
 let initialized = false;
 let busy = false;
+let playbackFormState;
+let projectionFormState;
+let preparedMode;
+
+const getFile = () => kind.value === 'feed-file' ? input.value.trim() : '';
+function chooseFile(path) {
+  kind.value = 'feed-file';
+  input.value = path;
+  renderInput();
+  render();
+}
+const focusReveal = () => byId('web-resolver').scrollIntoView({ block: 'start' });
+const operator = createOperatorView({ command, feedback, getFile, chooseFile, focusReveal });
 
 function text(id, value) {
   const node = byId(id);
@@ -37,6 +56,7 @@ function renderInput() {
   byId('source-value').hidden = !field;
   input.disabled = !field;
   input.required = Boolean(field);
+  byId('pick-source').hidden = kind.value !== 'feed-file';
   if (!field) return;
   text('value-label', field[0]);
   input.placeholder = field[1];
@@ -54,6 +74,8 @@ function render() {
     connected ? 'ready' : initialized ? 'error' : 'connecting');
   byId('connect').disabled = !connected || busy || pending;
   text('connect', pending ? '连接中…' : '一键连接');
+  byId('prepare-reveal').hidden = !['feed-file', 'demo'].includes(kind.value);
+  byId('prepare-reveal').disabled = !connected || busy;
   byId('start').disabled = !connected || busy || !ready;
   text('start', same ? '打开直播画面' : '一键开播');
   pill('connection-state', ready ? '已连接' : candidate?.health === 'connecting' ? '连接中'
@@ -74,9 +96,12 @@ function render() {
   names.checked = candidate?.showRealNames || false;
   if (hasData && candidate.kind === 'nowcoder') {
     const available = candidate.realNameCount;
-    text('names-help', available ? `${available} 支队伍提供实名。开启后缺少实名的队伍仍显示队伍名。`
-      : '牛客当前未提供实名，画面会显示队伍名。');
+    text('names-help', available ? `${available} 支队伍提供可展示的姓名。开启后隐藏学校等资料，缺少姓名时使用可展示的队伍名。`
+      : '牛客当前未提供可展示的姓名。开启后隐藏学校等资料，使用可展示的队伍名或姓名占位。');
   }
+  byId('ranking-option').hidden = !hasData;
+  rankUnofficial.disabled = !connected || busy;
+  rankUnofficial.checked = candidate?.includeUnofficialInRanking === true;
 
   pill('air-state', live ? (live.health === 'ready' ? '已开播' : '数据暂停') : '未开播',
     live ? live.health : '');
@@ -86,8 +111,59 @@ function render() {
   const hideNames = byId('hide-live-names');
   hideNames.hidden = !live?.showRealNames || same;
   hideNames.disabled = !connected || busy;
+  byId('live-ranking-option').hidden = !live || same;
+  rankLiveUnofficial.disabled = !connected || busy;
+  rankLiveUnofficial.checked = live?.includeUnofficialInRanking === true;
   text('air-help', same ? '当前连接已在投屏。' : live && candidate ? '新比赛开播前，投屏会继续显示当前比赛。' : '连接成功即可开播。');
   byId('output').hidden = !live;
+  byId('live-handoff').hidden = !live?.revealReady;
+  byId('live-handoff').disabled = !connected || busy || live?.health !== 'ready';
+  renderReveal();
+  operator.render(state.tools, connected && !busy);
+}
+
+function renderReveal() {
+  const reveal = state.reveal;
+  const status = reveal?.status ?? 'idle';
+  const labels = { idle: '等待准备', loading: '生成揭榜步骤', ready: '封榜画面就绪', playing: '播放中', paused: '已暂停',
+    complete: '终榜已揭晓', error: '准备失败' };
+  const color = { loading: 'connecting', ready: 'ready', playing: 'ready', complete: 'ready', error: 'failed' };
+  const available = connected && !busy;
+  const prepared = Boolean(reveal?.contest);
+  pill('reveal-state', labels[status], color[status] ?? '');
+  text('reveal-contest', reveal?.contest?.title ?? '');
+  text('reveal-progress', prepared ? `${reveal.position} / ${reveal.total} 步` : '');
+  note('reveal-error', reveal?.error);
+  byId('reveal-sample').disabled = !available;
+  byId('logo-sample').disabled = !available;
+  byId('save-reveal-settings').disabled = !available;
+  byId('reveal-play').disabled = !available || !prepared;
+  text('reveal-play', status === 'playing' ? '暂停' : status === 'complete' ? '重新播放' : '开始播放');
+  for (const button of document.querySelectorAll('[data-reveal-action]')) {
+    button.disabled = !available || !prepared || (button.dataset.revealAction === 'next' ? status === 'complete' : reveal.position === 0);
+  }
+  const settings = reveal?.settings;
+  if (settings && (settings.speed !== playbackFormState?.speed || settings.holdMs !== playbackFormState?.holdMs)) {
+    playbackFormState = settings;
+    byId('reveal-speed').value = settings.speed;
+    byId('reveal-hold').value = settings.holdMs / 1000;
+  }
+  const projection = reveal?.projection;
+  if (projection && JSON.stringify(projection) !== projectionFormState) {
+    projectionFormState = JSON.stringify(projection);
+    byId('reveal-style').value = projection.style;
+    byId('reveal-bands').value = projection.bands;
+    byId('reveal-font').value = projection.font;
+  }
+  if (reveal?.mode && reveal.mode !== preparedMode) {
+    preparedMode = reveal.mode;
+    revealModeInput.value = reveal.mode;
+  }
+  revealModeInput.disabled = !available;
+  const applied = revealModeLabels[preparedMode];
+  const pending = applied && revealModeInput.value !== preparedMode;
+  text('reveal-mode-status', pending ? `当前模式为「${applied}」。点击「应用播放设置」切换，已揭晓的成绩会保留。`
+    : applied ? `当前模式为「${applied}」。` : '');
 }
 
 function feedback(message, success = false) {
@@ -95,12 +171,12 @@ function feedback(message, success = false) {
   byId('feedback').classList.toggle('success', success);
 }
 
-async function command(action, body) {
+async function command(action, body, service = 'control') {
   busy = true;
   feedback('');
   render();
   try {
-    const response = await fetch(`/api/control/${action}`, {
+    const response = await fetch(`/api/${service}/${action}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
     const result = await response.json();
@@ -140,7 +216,43 @@ byId('start').onclick = async () => {
 };
 names.onchange = () => command('names', { id: state.candidate.id, enabled: names.checked });
 byId('hide-live-names').onclick = () => command('names', { id: state.live.id, enabled: false });
-obsUrl.value = new URL('/screen/hud?clean=1', location.origin).href;
+rankUnofficial.onchange = () => command('ranking', { id: state.candidate.id, enabled: rankUnofficial.checked });
+rankLiveUnofficial.onchange = () => command('ranking', { id: state.live.id, enabled: rankLiveUnofficial.checked });
+byId('prepare-reveal').onclick = () => {
+  if (kind.value === 'feed-file' && !input.reportValidity()) return;
+  void command('prepare', { kind: kind.value, value: input.value, mode: revealModeInput.value,
+    changes: operator.draft(getFile()) }, 'reveal');
+  focusReveal();
+};
+async function sample(kind) {
+  const result = await command('prepare', { kind, mode: revealModeInput.value }, 'reveal');
+  if (result?.file) chooseFile(result.file);
+}
+byId('reveal-sample').onclick = () => sample('demo');
+byId('logo-sample').onclick = () => sample('logo');
+byId('live-handoff').onclick = () => {
+  void command('handoff', { id: state.live.id, mode: revealModeInput.value }, 'reveal');
+  focusReveal();
+};
+byId('reveal-play').onclick = () => command('playback', { action: state.reveal.status === 'playing' ? 'pause' : 'play' }, 'reveal');
+for (const button of document.querySelectorAll('[data-reveal-action]')) {
+  button.onclick = () => command('playback', { action: button.dataset.revealAction }, 'reveal');
+}
+revealModeInput.onchange = renderReveal;
+byId('reveal-settings').onsubmit = async event => {
+  event.preventDefault();
+  const result = await command('settings', { mode: revealModeInput.value, speed: byId('reveal-speed').valueAsNumber,
+    holdMs: Math.round(byId('reveal-hold').valueAsNumber * 1000), style: byId('reveal-style').value,
+    bands: byId('reveal-bands').value, font: byId('reveal-font').value }, 'reveal');
+  if (result) feedback('播放设置已应用。', true);
+};
+function updateObsUrl() {
+  const url = new URL('/screen/hud?clean=1', location.origin);
+  url.searchParams.set('theme', document.documentElement.dataset.theme ?? 'light');
+  obsUrl.value = url.href;
+}
+window.addEventListener('icpc-theme-change', updateObsUrl);
+updateObsUrl();
 byId('copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(obsUrl.value);

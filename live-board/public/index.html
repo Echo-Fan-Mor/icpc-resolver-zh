@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>竞赛直播台</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/styles.css">
     <script type="module" src="/app.js"></script>
   </head>
@@ -14,6 +16,9 @@
           <div class="brand"><i aria-hidden="true"></i>竞赛直播台</div>
           <div class="broadcast-tools">
             <div class="signal" id="signal" role="status"><i aria-hidden="true"></i><span>连接中</span></div>
+            <button class="theme-toggle" data-theme-toggle type="button" role="switch" aria-checked="false">
+              <span class="theme-track" aria-hidden="true"></span>深色模式
+            </button>
             <button class="fullscreen" type="button" id="fullscreen" title="全屏" aria-label="全屏"><i aria-hidden="true"></i></button>
           </div>
         </div>
@@ -23,13 +28,28 @@
         </div>
       </div>
     </header>
+    <div class="screen-playback" id="screen-playback" hidden>
+      <div class="screen-progress">
+        <strong id="reveal-stage" role="status">等待揭榜数据</strong>
+        <span id="reveal-step"></span>
+      </div>
+      <div class="screen-controls">
+        <button type="button" id="screen-play" disabled>开始播放</button>
+        <button type="button" data-screen-action="previous" disabled>上一步</button>
+        <button type="button" data-screen-action="next" disabled>下一步</button>
+        <button type="button" data-screen-action="reset" disabled>回到封榜</button>
+      </div>
+    </div>
     <main class="dashboard">
       <section class="panel board" aria-labelledby="board-title">
         <div class="panel-heading board-heading">
           <div><h2 id="board-title">实时榜单</h2><p id="team-count">等待队伍数据</p></div>
           <div class="legend" aria-label="题格状态">
+            <span id="medal-legend" hidden><i class="medal-key"></i>奖牌席位</span>
+            <span id="solved-legend" hidden><i class="solved-key"></i>同色同过题数</span>
             <span><i class="first"></i>首解</span><span><i class="accepted"></i>通过</span>
             <span><i class="pending"></i>待判</span><span><i class="rejected"></i>未通过</span>
+            <span id="partial-legend" hidden><i class="partial"></i>部分得分</span>
           </div>
         </div>
         <div class="board-grid" tabindex="0" role="region" aria-label="可滚动榜单">
@@ -39,7 +59,14 @@
           </table>
           <p class="empty board-empty" id="board-empty">正在连接数据源</p>
         </div>
-        <div class="board-footer"><span>罚时单位：分钟</span><span id="updated">等待同步</span></div>
+        <div class="board-footer"><span id="board-footer-label">罚时单位：分钟</span><span id="updated">等待同步</span></div>
+      </section>
+      <section id="award-slide" class="panel award-slide" aria-labelledby="award-title" hidden>
+        <div class="award-header">
+          <p>颁奖</p>
+          <h2 id="award-title"></h2>
+        </div>
+        <ul id="award-recipients"></ul>
       </section>
       <div class="sidebar">
         <section class="panel stats" aria-labelledby="stats-title">

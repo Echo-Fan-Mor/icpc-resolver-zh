@@ -1,8 +1,8 @@
 # ICPC 滚榜中文版
 
-用于 ICPC 赛后揭榜和颁奖的中文桌面工具。导入已完赛的比赛数据，就能在投屏上逐步揭晓封榜后的提交、重排榜单并展示奖项。
+用于竞赛直播、HTML 揭榜和桌面颁奖。导入已完赛的比赛数据，即可逐队揭晓封榜后的提交并更新名次。
 
-[下载最新版](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/latest) · [快速上手](#快速上手) · [从源码构建](#从源码构建)
+[v2.0.0 构建包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/actions?query=branch%3Acodex%2Fresolver-v2.0.0) · [快速上手](#快速上手) · [从源码构建](#从源码构建)
 
 ## 竞赛直播台
 
@@ -14,6 +14,17 @@ node live-board/server.mjs
 
 打开[本机导播控制台](http://127.0.0.1:4173/)，选择数据源、填写比赛 ID 或链接，点「一键连接」和「一键开播」。牛客比赛标题自动取自赛事页面。也可直接查看[本机直播画面](http://127.0.0.1:4173/screen/hud)。[数据源配置、OBS 集成与实施文档](docs/live-board.md)
 
+## HTML 赛后揭榜
+
+网页揭榜与桌面版共用原 Resolver 引擎。按[从源码构建](#从源码构建)获取所需的上游源码后，构建并启动演练。
+
+```sh
+python3 build.py --unpacked
+node live-board/server.mjs --reveal demo
+```
+
+打开[导播台的网页揭榜区](http://127.0.0.1:4173/#web-resolver)和[揭榜投屏](http://127.0.0.1:4173/screen/resolve)。导播台提供完赛检查、双榜合并、牛客头像和奖项设置。选择「完整颁奖」和「载入校徽演练包」可检查奖牌、校徽、颁奖页与回退。[操作流程、配置与移动端投屏](docs/resolver-integration.md)
+
 ## 主要功能
 
 - **中文投屏与颁奖**支持浅色外榜、深色外榜和经典榜单，以及跳过颁奖页和队伍照片的「只滚榜」模式。
@@ -22,7 +33,7 @@ node live-board/server.mjs
 
 ## 快速上手
 
-下载运行包后完整解压，再按下表启动。发布页也提供 `ICPC-Resolver-ZH-*-source.zip` 源码包。
+在 v2.0.0 分支的 [GitHub Actions 构建记录](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/actions?query=branch%3Acodex%2Fresolver-v2.0.0) 中打开成功运行，下载 `ICPC-Resolver-ZH-v2.0.0` 产物。产物含通用便携包、macOS arm64 包、Windows x64 离线包、源码包和 `SHA256SUMS.txt`。解压所需运行包后按下表启动。
 
 | 运行包 | 启动方式 | 运行环境 |
 | --- | --- | --- |
@@ -93,7 +104,7 @@ Windows 使用独立投影屏时，可先按 `Win+P` 选择「扩展」，再点
 | [雏鸟杯合并榜](samples/nowcoder-141369-dual.ndjson) | 82 名正式选手、88 名打星选手，适合演练 IOI 得分赛与打星混排。 |
 | [雏鸟杯正式榜](samples/nowcoder-141369-formal.ndjson) 与 [打星榜](samples/nowcoder-141369-star.ndjson) | 配对使用，演练「合并双榜」。 |
 
-比赛包的校徽放在 `organizations/<学校 ID>/logo.png`。也可同时提供 `logo.light.png` 和 `logo.dark.png`，分别用于浅色和深色底。选择整个比赛包目录，或直接选择包内的 `event-feed.ndjson`，均可加载本地校徽。
+比赛包的校徽放在 `organizations/<学校 ID>/logo.png`。[三校白底校徽素材](samples/school-logos-white.zip)随样例提供，校徽用于标识对应院校。也可同时提供 `logo.light.png` 和 `logo.dark.png`，分别用于浅色和深色底。选择整个比赛包目录，或直接选择包内的 `event-feed.ndjson`，均可加载本地校徽。
 
 <details>
 <summary>牛客样例的数据来源与计分口径</summary>
@@ -110,7 +121,7 @@ Windows 使用独立投影屏时，可先按 `Win+P` 选择「扩展」，再点
 需要 Git、Python 3 和 JDK 17 或更高版本。引擎固定在 ICPC Tools `v2.7.1470`，对应提交 `202a278e61b850e0a9305c578e169efd62baf55b`。
 
 ```sh
-git clone https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
+git clone --branch codex/resolver-v2.0.0 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
 cd icpc-resolver-zh
 git clone --branch v2.7.1470 --depth 1 https://github.com/icpctools/icpctools.git icpctools-upstream
 python3 build.py
@@ -125,7 +136,7 @@ python3 build.py
 | `python3 build.py --mac-app` | 在 macOS 上另生成自带 Java、可直接打开的 `ICPC 滚榜.app` |
 | `python3 build.py --source-archive TAG` | 另生成源码 ZIP。将 `TAG` 换成要打包的本地 Git 标签。 |
 
-运行包文件名中的 `2.7.1470` 是上游引擎版本。GitHub Release 的 `v1.x` 标签标识中文版的发行版本。本地验证可用 `python3 build.py --output-dir dist/local`，并按需加上 `--windows` 或 `--mac-app`，将新产物存到单独目录。发布时，从目标标签对应的工作树构建运行包和源码包。
+本地构建文件名中的 `2.7.1470` 是上游引擎版本。GitHub Actions 产物使用项目版本 `v2.0.0`，由该分支的提交生成。本地验证可用 `python3 build.py --output-dir dist/local`，并按需加上 `--windows` 或 `--mac-app`。
 
 首次构建 Windows 离线包时，构建脚本会下载并校验 Java 和字体，缓存到 `build/windows-deps/`。两者的许可证均随包分发。[Temurin 25.0.5.1+2](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5.1%2B2) · [Noto Sans CJK SC 2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)
 

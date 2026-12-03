@@ -7,9 +7,9 @@
 | 已有项目 | 核对过的实现 | 直播台采用方式 |
 | --- | --- | --- |
 | **XCPCIO Board v0.100.2** 与本地牛客演练 | 本地构建目录的 `xcpcio-local/pull_nowcoder.py` 从 `real-time-rank-data` 拉赛时榜，先查第一页，再以最多四路并行补齐。脚本校验比赛、页码、总行数和 UID，用原子替换向 XCPCIO 提供 `contest / teams / submissions` 的 `allInOne` 文件。`useQueryBoardData.ts` 读取文件，`rank.ts` 计算榜单。`resolver.ts`、`resolver-operation.ts` 和 `useResolverPlayback.ts` 把逐格揭晓建模成队伍、题目、前后状态，由 UI 逐步播放。 | 沿用公开赛时榜请求、并行分页校验及完整快照。直播台采用牛客返回的名次、罚时和逐题成绩。演练脚本为了适配 XCPCIO 曾把失败和待判次数展开成合成提交，直播台以原始计数显示待判汇总。 |
-| **ICPC 滚榜中文版 / ICPC Tools Resolver v2.7.1470** | `EngineCheck` 经 `DiskContestSource` 检查完赛与判题完成情况。上游 `NDJSONFeedParser` 按事件类型和 ID 更新对象，`RESTContestSource` 以 `since_token` 续读。`ResolverLogic.resolveSubmissionImpl` 写入所选队伍题目的正式判决，再读取新题格。比赛模型按题数、罚时、最后解题时间排序，投屏以队伍行上移表现重排。仓库补丁另有只滚榜、题格风格、双榜与底纹。 | 沿用 Event Feed 格式、仓库样例、ICPC 罚时口径和判决触发题格更新再重排的时序，在浏览器用前后快照启动动画。打星队伍混排并显示 `★`，正式名次按正式队伍计数。赛后从榜尾逐步揭题和颁奖继续走现有 Resolver 流程。 |
+| **ICPC 滚榜中文版 / ICPC Tools Resolver v2.7.1470** | `EngineCheck` 经 `DiskContestSource` 检查完赛与判题完成情况。上游 `NDJSONFeedParser` 按事件类型和 ID 更新对象，`RESTContestSource` 以 `since_token` 续读。`ResolverLogic.resolveSubmissionImpl` 写入所选队伍题目的正式判决，再读取新题格。比赛模型按题数、罚时、最后解题时间排序，投屏以队伍行上移表现重排。仓库补丁另有只滚榜、题格风格、双榜与底纹。 | 沿用 Event Feed 格式、仓库样例、ICPC 罚时口径和判决触发题格更新再重排的时序，在浏览器用前后快照启动动画。打星队伍混排并以 `★` 标记，导播可选择是否将其计入直播名次。赛后从榜尾逐步揭题和颁奖继续走现有 Resolver 流程。 |
 
-牛客罚时字段使用毫秒，直播台保留牛客名次并在显示时换算分钟。Event Feed 路径按 Resolver 逐题取整到分钟。牛客公开榜和 Resolver 各自保留原排序口径。[XCPCIO 源码](https://github.com/xcpcio/xcpcio/tree/b60d78f) · [Resolver 上游文档](https://github.com/icpctools/icpctools/blob/v2.7.1470/Resolver/README.md) · [牛客赛后导出说明](https://www.nowcoder.com/discuss/883755054304354304)
+牛客罚时字段使用毫秒，直播台保留牛客行序并在显示时换算分钟。Event Feed 路径按 Resolver 逐题取整到分钟。牛客公开榜和 Resolver 各自保留原排序口径。[XCPCIO 源码](https://github.com/xcpcio/xcpcio/tree/b60d78f) · [Resolver 上游文档](https://github.com/icpctools/icpctools/blob/v2.7.1470/Resolver/README.md) · [牛客赛后导出说明](https://www.nowcoder.com/discuss/883755054304354304)
 
 ## 启动与集成
 
@@ -31,15 +31,34 @@ node live-board/server.mjs --feed-file './samples/event-feed.ndjson' --interval 
 
 1. 打开 `http://127.0.0.1:4173/`。选择牛客、HTTP Event Feed、本机 NDJSON 文件或内置演练，输入所需信息后点「一键连接」。确认标题、题数和数据状态，可选择「显示实名」。
 2. 点击「一键开播」切换并打开投屏。控制台可复制 `http://127.0.0.1:4173/screen/hud?clean=1` 用作同机 OBS 浏览器来源。初始尺寸可用 `1920×1080`。普通浏览器可直接点击全屏。演练中「逐光」会过题并从第 3 位升至第 2 位。本机 NDJSON 样例可检查封榜。
-3. 赛后由赛事方导出最终 Event Feed 或 Contest Package，载入桌面 Resolver，运行「检查数据」再滚榜。`/api/snapshot` 提供直播画面使用的可见状态。赛后揭榜使用赛事方的完整 Event Feed。
+3. 赛后由赛事方导出最终 Event Feed 或 Contest Package，在导播台选择「准备网页揭榜」，或载入桌面 Resolver。两者共用原 Resolver 的完赛检查和揭榜顺序。`/api/snapshot` 继续提供直播画面使用的可见状态。[网页揭榜与合并方案](resolver-integration.md)
 
 ### 新版实现
 
 | 需求 | 实现和改动范围 | 注意事项 |
 | --- | --- | --- |
 | 比赛标题和题目同步 | 牛客适配从公开比赛页面的 `window.pageInfo.name` 取得赛事名，校对比赛 ID，每轮与排名一起同步。题目 ID、题号、标题和顺序参与分页校验和视图刷新。投屏页更新标题栏、表头、题格和逐题统计。涉及 `nowcoder.mjs`、`sources.mjs` 和 `public/app.js`。 | 标题单独读取失败时，成绩可继续更新。导播台提示继续显示最近一次成功标题。首次失败时可用 `--title` 设置备用值，否则显示带 ID 的通用标题。牛客页面结构变化时会产生提示。 |
-| 显示实名 | 适配只读取公开榜单响应中明确提供的 `realName` 或 `customInfo.realName`。服务端按导播选项投影榜单和队列显示名。涉及 `nowcoder.mjs`、`control.mjs` 和控制台。 | 每次连接默认使用队伍名，开启实名后缺少或仅含空白的实名仍显示队伍名。缺少队伍名时回退到队伍 ID。关闭时公共快照和 SSE 不传实名字段。比赛 145315 的公开榜单没有实名列，控制台会显示对应提示。 |
+| 显示实名 | 牛客适配将公开榜单的 `realName` 或 `customInfo.realName` 解析成姓名。开启后，实时榜、提交队列、姓名悬浮提示及 OBS 画面都使用同一份显示名，榜单隐藏学校副标题。投屏快照和 SSE 共用同一字段投影，控制台仅记录可展示的姓名数量。涉及 `display-names.mjs`、`nowcoder.mjs`、`control.mjs`、投屏和控制台。 | 能明确分离的学号等附注会被去掉。缺少或无法安全提取姓名时，使用可展示的队伍名，再回退到「未提供姓名」。关闭开关会恢复原队伍名与学校展示。队伍和提交的内部关联键继续用于滚榜与队列更新。 |
 | 可视化连接与开播 | `public/control.*` 提供表单、连接状态、投屏状态和 OBS 地址。`control.mjs` 将候选连接和当前投屏分开，`server.mjs` 提供控制接口和独立 SSE。 | 连接失败或同步中断会显示原因。连接新比赛时旧画面继续更新，只有成功开播才切换。浏览器拦截新标签页时，可从控制台点击「打开当前画面」。控制台监听本机回环地址。 |
+
+### 打星选手计入名次
+
+导播台「连接结果」里的「打星选手计入名次」对应 `includeUnofficialInRanking`，每个新连接默认关闭。预连接下一场时，可在「投屏画面」单独调整在播比赛。命令行参数 `--include-unofficial-in-ranking` 可为启动时连接的比赛预先开启。
+
+| 设置 | 名次列 |
+| --- | --- |
+| 关闭 | 打星选手显示 `★`，名次只计正式选手。 |
+| 开启 | 正式和打星选手共同编号，打星选手显示数字及 `★`。 |
+
+例如，行序为「打星甲、正式乙、正式丙」且成绩各异，关闭时显示 `★、1、2`，开启时显示 `1★、2、3`。两种名次都按既定行序计算，有并列时共用名次，下一组按累计人数编号。牛客混排用源名次、解题数和毫秒级罚时确定并列，纯正式榜沿用源名次。Event Feed 与演练沿用解题数、罚时和末次解题时间判断并列。
+
+此设置适用于直播榜单及 OBS 画面的名次列，以及两者使用的投屏快照 `rows[].rank`。数据源先确定行序和成绩，服务端投屏时只选择对应的名次值。首名高亮仍以正式名次为准。过题数、罚时、题格、统计、提交队列和滚榜动画继续使用原有数据。
+
+### 浅色和深色主题
+
+导播台与普通投屏页的右上角都有「深色模式」开关，默认浅色。主题存入当前浏览器、当前站点的 `localStorage`（键名 `icpc-live-board.theme`），刷新后恢复。同站点且共享浏览器存储的标签页即时同步。
+
+切换时页面配色即时更新，开关滑块与轨道使用 160 毫秒过渡。浏览器启用减少动态效果时，开关直接切换。OBS 净画面隐藏主题与全屏按钮，普通净画面链接继承浏览器主题。导播台复制的 OBS 地址附带 `theme=light` 或 `theme=dark`，独立 OBS 浏览器也能按地址使用指定主题。
 
 ### 数据源与显示口径
 
@@ -66,9 +85,9 @@ Event Feed 的封榜起点取赛事状态或比赛元数据给出的较早冻结
 ### 接口约定
 
 - `GET /api/snapshot` 返回 `{ version: 1, revision, health, updatedAt, data }`。`health` 为 `connecting`、`ready` 或 `stale`，`updatedAt` 为最近成功同步的 Unix 毫秒时间。首次成功前 `data` 为 `null`。`GET /api/stream` 在连接时和更新时发送相同结构的 SSE 事件。
-- `data` 包含 `contest`、`source`、`problems`、`rows`、`totals` 和 `queue`。`contest` 有 `id`、`title`、`startedAt`、`endedAt` 与 `phase`。`problems` 和 `rows` 使用稳定字符串 ID，`cells[].problemId` 对应 `problems[].id`。题格缺省表示未尝试，`rank: null` 用于打星队伍。`minute` 和 `penaltyMinutes` 的单位是分钟。
+- `data` 包含 `contest`、`source`、`problems`、`rows`、`totals` 和 `queue`。`contest` 有 `id`、`title`、`startedAt`、`endedAt` 与 `phase`。`problems` 和 `rows` 使用稳定字符串 ID，`cells[].problemId` 对应 `problems[].id`。题格缺省表示未尝试。`rank` 是当前设置下的展示名次，打星计名次关闭时打星队伍的 `rank` 为 `null`。`minute` 和 `penaltyMinutes` 的单位是分钟。
 - `queue.mode` 为 `submissions` 或 `summary`。前者使用真实 `id`、`teamId`、`team`、`problem`、`status`、`verdict` 和 `minute`，后者使用 `teamId`、`team`、`problem`、`status` 和 `count`。`totals.solves` 计队伍与题目组合，`totals.attempts` 和 `totals.pending` 的计数范围见数据源约定。
-- `GET /api/control` 和 `GET /api/control/stream` 提供候选连接和在播连接的状态及统计。三个同源 `POST /api/control/*` 路由处理连接、开播和显示实名。开播与实名切换使用连接 ID，过时的操作请求会收到错误。
+- `GET /api/control` 和 `GET /api/control/stream` 提供候选连接和在播连接的状态及统计。同源 `POST /api/control/*` 路由处理连接、开播、显示实名和打星计名次。后者使用 `POST /api/control/ranking`，请求体为 `{ id, enabled }`。开播与显示设置使用连接 ID，过时的操作请求会收到错误。
 
 ### 多模型协作接入点
 

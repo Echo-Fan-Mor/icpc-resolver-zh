@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createDemo } from '../demo.mjs';
-import { parseFeed } from '../feed.mjs';
+import { EventFeed, parseFeed } from '../feed.mjs';
 import { createNowcoderSource, extractContestTitle, fetchNowcoder } from '../nowcoder.mjs';
 import { createControl, publicData } from '../control.mjs';
 import { createSource } from '../sources.mjs';
@@ -86,19 +86,91 @@ function nowcoderPage(page, uid = page) {
   };
 }
 
-test('牛客保持源排名、罚时和打星，逐题待判汇总不包含伪造的记录 ID 或时间', async () => {
+test('牛客混排按正式队伍计名次，保留源罚时、打星和真实待判汇总', async () => {
   const requested = [];
   const data = await fetchNowcoder('42', '测试赛', async (id, page) => {
     requested.push([id, page]);
     return nowcoderPage(page);
   }, 201_000);
   assert.deepEqual(requested, [['42', 1], ['42', 2]]);
-  assert.equal(data.rows[0].rank, 3);
+  assert.equal(data.rows[0].rank, 1);
   assert.equal(data.rows[0].penaltyMinutes, 2);
   assert.equal(data.rows[0].cells[0].status, 'first');
   assert.equal(data.rows[1].rank, null);
   assert.deepEqual(data.totals, { solves: 1, attempts: 3, pending: 1 });
   assert.deepEqual(data.queue, { mode: 'summary', entries: [{ teamId: '2', team: '队伍 2', problem: 'A', status: 'pending', count: 1 }] });
+});
+
+function assertRankModes(data, officialRanks, combinedRanks) {
+  const defaults = publicData(data, false);
+  const combined = publicData(data, false, true);
+  assert.deepEqual(defaults.rows.map(row => row.rank), officialRanks);
+  assert.deepEqual(combined.rows.map(row => row.rank), combinedRanks);
+  const withoutRanks = snapshot => ({
+    ...snapshot, rows: snapshot.rows.map(({ rank, ...row }) => row),
+  });
+  assert.deepEqual(withoutRanks(combined), withoutRanks(defaults));
+  assert.deepEqual(publicData(data, false, false), defaults);
+}
+
+test('Event Feed 用原成绩并列规则为已排序队伍分别计算两种名次', () => {
+  const feed = new EventFeed();
+  function add(type, data) { feed.apply({ type, data }); }
+  add('contest', { id: 'rank-demo', name: '名次演练', duration: '1:00:00' });
+  add('problems', { id: 'A' });
+  add('judgement-types', { id: 'AC', solved: true });
+  const teams = [['star', 1, true], ['a', 2, false], ['b', 2, true], ['c', 2, false], ['d', 3, false]];
+  for (const [id, minute, unofficial] of teams) {
+    add('teams', { id, name: id, unofficial });
+    add('submissions', { id, team_id: id, problem_id: 'A', contest_time: `0:0${minute}:00` });
+    add('judgements', { id, submission_id: id, judgement_type_id: 'AC' });
+  }
+  const data = feed.snapshot();
+  assert.deepEqual(data.rows.map(row => row.id), ['star', 'a', 'b', 'c', 'd']);
+  assertRankModes(data, [null, 1, null, 1, 3], [1, 2, 2, 2, 5]);
+});
+
+test('牛客混排只重算名次并按毫秒区分罚时；纯正式榜沿用源名次', async () => {
+  const page = nowcoderPage(1);
+  const first = page.rankData[0];
+  const results = [[1, 120_001, true], [2, 123_000, false], [2, 123_000, true], [2, 123_000, false], [5, 123_001, false]];
+  Object.assign(page.basicInfo, { pageCount: 1, pageSize: 5, rankCount: 5 });
+  page.rankData = results.map(([ranking, penaltyTime, unofficial], index) => ({
+    ...first, uid: index + 1, ranking, penaltyTime, participationType: unofficial ? 'STAR' : 'OFFICIAL',
+  }));
+  const data = await fetchNowcoder('42', '测试赛', async () => page);
+  assert.deepEqual(data.rows.map(row => row.id), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(data.rows.map(row => row.penaltyMinutes), [2, 2, 2, 2, 2]);
+  assertRankModes(data, [null, 1, null, 1, 3], [1, 2, 2, 2, 5]);
+  page.rankData = page.rankData.filter(row => row.participationType === 'OFFICIAL');
+  page.basicInfo.rankCount = page.rankData.length;
+  assertRankModes(await fetchNowcoder('42', '测试赛', async () => page), [2, 2, 5], [2, 2, 5]);
+});
+
+test('打星计名次按连接保存，预连接设置与在播画面隔离', () => {
+  const data = createDemo()();
+  const controller = createControl(() => {}, () => ({ stream: publish => publish(data) }));
+  try {
+    const live = controller.connect({ kind: 'demo' }, true);
+    const defaults = controller.onAir().data;
+    assert.equal(controller.snapshot().live.includeUnofficialInRanking, false);
+    const staged = controller.connect({ kind: 'demo' });
+    controller.setRanking(staged, true);
+    assert.deepEqual(controller.onAir().data, defaults);
+    controller.setRanking(live, true);
+    assert.notDeepEqual(controller.onAir().data, defaults);
+    controller.setRanking(live, false);
+    assert.deepEqual(controller.onAir().data, defaults);
+    controller.start(staged);
+    assert.equal(controller.snapshot().live.includeUnofficialInRanking, true);
+    assert.deepEqual(controller.onAir().data.rows.map(row => row.id), defaults.rows.map(row => row.id));
+    const configured = controller.connect({ kind: 'demo', includeUnofficialInRanking: true });
+    assert.equal(controller.snapshot().candidate.includeUnofficialInRanking, true);
+    controller.start(configured);
+    assert.deepEqual(controller.onAir().data, publicData(data, false, true));
+  } finally {
+    controller.close();
+  }
 });
 
 test('牛客分页不一致时整轮失败', async () => {
@@ -172,20 +244,56 @@ test('牛客标题取比赛页面中的赛事名称，校对比赛 ID 后再同�
 test('实名只在明确开启后出现在投屏名字中，空白实名回退到队伍名', async () => {
   const data = await fetchNowcoder('42', '', async (_id, page) => {
     const raw = nowcoderPage(page);
-    if (page === 1) raw.rankData[0].realName = '  测试名称甲  ';
-    else raw.rankData[0].customInfo = { realName: '   ' };
+    const row = raw.rankData[0];
+    if (page === 1) {
+      row.realName = '  姓名：测试名称甲（学号：2024000777，手机号：01900000000）';
+      row.school = '演练学校';
+      row.studentNumber = '2024000777';
+      row.email = 'sample@example.test';
+    } else row.customInfo = { realName: '   ' };
     return raw;
   });
   assert.deepEqual(data.rows.map(row => row.realName), ['测试名称甲', null]);
-  data.queue.entries.push({ teamId: '1', team: '队伍 1', problem: 'A', status: 'pending', count: 1 });
+  data.queue.entries.push({ teamId: '1', team: '队伍 1', problem: 'A', status: 'pending', count: 1, studentNumber: '2024000777' });
   const defaults = publicData(data, false);
+  assert.equal(defaults.rows[0].organization, '演练学校');
   assert.ok(!JSON.stringify(defaults).includes('测试名称甲'));
   assert.ok(!JSON.stringify(defaults).includes('realName'));
   const enabled = publicData(data, true);
   assert.deepEqual(enabled.rows.map(row => row.name), ['测试名称甲', '队伍 2']);
   assert.deepEqual(enabled.queue.entries.map(row => row.team), ['队伍 2', '测试名称甲']);
-  assert.ok(!JSON.stringify(enabled).includes('realName'));
+  for (const detail of ['realName', 'studentNumber', '2024000777', '01900000000', 'sample@example.test', '演练学校']) {
+    assert.ok(!JSON.stringify(enabled).includes(detail), detail);
+  }
+  assert.deepEqual(enabled.rows.map(row => row.rank), defaults.rows.map(row => row.rank));
   assert.deepEqual(publicData(data, false), defaults);
+});
+
+test('实名格式含附加资料时提取姓名，无法分离时回退且不会使用原始 ID', async () => {
+  const data = await fetchNowcoder('42', '', async (_id, page) => {
+    const raw = nowcoderPage(page);
+    const row = raw.rankData[0];
+    if (page === 1) {
+      row.realName = '2024000888';
+      row.customInfo = { realName: "J. Anne-Marie O’Neill  S2024000888" };
+    } else {
+      row.realName = '候选示例 计算机学院';
+      row.userName = '候选示例 2024000999';
+    }
+    return raw;
+  });
+  assert.deepEqual(data.rows.map(row => row.realName), ["J. Anne-Marie O’Neill", null]);
+  const noAlias = { ...data.rows[1], id: '123456789', name: '123456789' };
+  const snapshot = { ...data, rows: [...data.rows, noAlias], queue: { mode: 'submissions', entries: [
+    { id: '1', teamId: '2', team: '候选示例 2024000999', problem: 'A', status: 'pending', verdict: null, minute: 3 },
+    { id: '2', teamId: 'removed', team: '孤立提交 学号 2024000999', problem: 'A', status: 'pending', verdict: null, minute: 3 },
+  ] } };
+  const enabled = publicData(snapshot, true);
+  assert.deepEqual(enabled.rows.map(row => row.name), ["J. Anne-Marie O’Neill", '未提供姓名', '未提供姓名']);
+  assert.deepEqual(enabled.queue.entries.map(row => row.team), ['未提供姓名', '未提供姓名']);
+  assert.deepEqual(enabled.queue.entries.map(({ id, status, minute }) => [id, status, minute]), [['1', 'pending', 3], ['2', 'pending', 3]]);
+  assert.ok(!JSON.stringify(enabled).includes('2024000999'));
+  assert.equal(publicData(snapshot, false).rows[2].name, '123456789');
 });
 
 test('导播预连接与在播分开，连接失败和迟到数据不会替换现有投屏', () => {

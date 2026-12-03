@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>导播控制台 · 竞赛直播台</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/control.css">
     <script type="module" src="/control.js"></script>
   </head>
@@ -11,7 +13,13 @@
     <header class="top">
       <div class="top-inner">
         <div class="brand"><i aria-hidden="true"></i>竞赛直播台</div>
-        <div class="service" id="service" role="status">正在连接本机服务</div>
+        <div class="top-tools">
+          <a class="header-link" href="#web-resolver">网页揭榜</a>
+          <div class="service" id="service" role="status">正在连接本机服务</div>
+          <button class="theme-toggle" data-theme-toggle type="button" role="switch" aria-checked="false">
+            <span class="theme-track" aria-hidden="true"></span>深色模式
+          </button>
+        </div>
       </div>
     </header>
     <main>
@@ -27,15 +35,21 @@
             <select id="source-kind" name="kind">
               <option value="nowcoder">牛客公开赛时榜单</option>
               <option value="feed-url">HTTP Event Feed</option>
-              <option value="feed-file">本机 NDJSON 文件</option>
+              <option value="feed-file">本机文件或比赛包</option>
               <option value="demo">内置演练</option>
             </select>
             <div class="source-value" id="source-value">
               <label for="source-input" id="value-label">比赛 ID 或链接</label>
-              <input id="source-input" name="value" autocomplete="off" spellcheck="false" placeholder="例如 145315" required aria-describedby="source-help">
+              <div class="output-address">
+                <input id="source-input" name="value" autocomplete="off" spellcheck="false" placeholder="例如 145315" required aria-describedby="source-help">
+                <button id="pick-source" data-pick="source-input" type="button" class="button" hidden>选择本机数据</button>
+              </div>
               <p class="muted small" id="source-help">可直接粘贴牛客公开比赛页链接。</p>
             </div>
-            <button type="submit" class="button primary" id="connect" disabled>一键连接</button>
+            <div class="source-actions">
+              <button type="submit" class="button primary" id="connect" disabled>一键连接</button>
+              <button type="button" class="button" id="prepare-reveal" hidden disabled>准备网页揭榜</button>
+            </div>
           </form>
           <div class="connection">
             <div class="connection-heading">
@@ -51,12 +65,19 @@
               <div><dt>题目</dt><dd id="problem-total">0</dd></div>
               <div><dt>总过题</dt><dd id="solve-total">0</dd></div>
             </dl>
-            <div class="names" id="name-options" hidden>
+            <div class="display-option" id="name-options" hidden>
               <label for="names">
                 <input type="checkbox" id="names" aria-describedby="names-help">
                 <span>显示实名</span>
               </label>
               <p class="muted small" id="names-help"></p>
+            </div>
+            <div class="display-option" id="ranking-option" hidden>
+              <label for="rank-unofficial">
+                <input type="checkbox" id="rank-unofficial" aria-describedby="ranking-help">
+                <span>打星选手计入名次</span>
+              </label>
+              <p class="muted small" id="ranking-help">按当前行序重算名次数字，保留打星标记。</p>
             </div>
           </div>
         </section>
@@ -68,9 +89,16 @@
             <p class="muted small" id="air-updated"></p>
             <p class="message warning" id="air-error" hidden></p>
             <button type="button" class="link-button" id="hide-live-names" hidden>隐藏当前画面实名</button>
+            <div class="display-option" id="live-ranking-option" hidden>
+              <label for="rank-live-unofficial">
+                <input type="checkbox" id="rank-live-unofficial">
+                <span>打星选手计入当前画面名次</span>
+              </label>
+            </div>
           </div>
           <p class="muted small" id="air-help">连接成功即可开播。</p>
           <button type="button" class="button primary" id="start" disabled>一键开播</button>
+          <button type="button" class="button" id="live-handoff" hidden>从完赛快照准备揭榜</button>
           <div class="output" id="output" hidden>
             <label for="obs-url">OBS 浏览器来源</label>
             <div class="output-address">
@@ -81,6 +109,142 @@
           </div>
         </section>
       </div>
+      <section class="panel web-resolver" id="web-resolver" aria-labelledby="reveal-title">
+        <div class="reveal-heading">
+          <h2 id="reveal-title">网页揭榜</h2>
+          <a href="/screen/resolve" target="_blank" rel="noopener">打开揭榜投屏</a>
+        </div>
+        <label class="reveal-mode" for="reveal-mode">播放内容
+          <select id="reveal-mode" form="reveal-settings" aria-describedby="reveal-mode-status">
+            <option value="scoreboard">只滚榜</option>
+            <option value="ceremony">完整颁奖</option>
+          </select>
+        </label>
+        <p id="reveal-mode-status" class="muted small" role="status"></p>
+        <div class="reveal-status">
+          <span class="pill" id="reveal-state" role="status">等待准备</span>
+          <strong id="reveal-contest"></strong>
+          <span class="muted small" id="reveal-progress"></span>
+        </div>
+        <p class="message" id="reveal-error" role="status" hidden></p>
+        <div class="source-actions reveal-actions">
+          <button type="button" id="reveal-play" class="button primary" disabled>开始播放</button>
+          <button type="button" data-reveal-action="previous" class="button" disabled>上一步</button>
+          <button type="button" data-reveal-action="next" class="button" disabled>下一步</button>
+          <button type="button" data-reveal-action="reset" class="button" disabled>回到封榜</button>
+          <button type="button" id="reveal-sample" class="button" disabled>载入揭榜样例</button>
+          <button type="button" id="logo-sample" class="button" disabled>载入校徽演练包</button>
+        </div>
+        <form id="reveal-settings" class="reveal-settings">
+          <label for="reveal-speed">滚动速度（倍）
+            <input id="reveal-speed" type="number" min="0.25" max="4" step="any" value="1" required>
+          </label>
+          <label for="reveal-hold">每步停留（秒）
+            <input id="reveal-hold" type="number" min="0" max="20" step="any" value="0.75" required>
+          </label>
+          <label for="reveal-style">投屏风格
+            <select id="reveal-style">
+              <option value="board">浅色外榜</option><option value="board-dark">深色外榜</option><option value="classic">经典榜单</option>
+            </select>
+          </label>
+          <label for="reveal-bands">榜单底纹
+            <select id="reveal-bands">
+              <option value="off">关闭</option><option value="medals">奖牌席位</option>
+              <option value="solved">过题数</option><option value="both">奖牌和过题数</option>
+            </select>
+          </label>
+          <label for="reveal-font">投屏字体
+            <select id="reveal-font">
+              <option value="system">系统默认</option><option value="sans">中文黑体</option><option value="serif">中文宋体</option><option value="mono">等宽</option>
+            </select>
+          </label>
+          <button type="submit" class="button" id="save-reveal-settings" disabled>应用播放设置</button>
+        </form>
+        <details class="data-tools" id="data-tools">
+          <summary>数据检查、双榜与照片</summary>
+          <div class="data-tool-content">
+            <p class="muted small">在上方选定本机数据。双榜合并时，上方须为正式榜。</p>
+            <div class="source-actions">
+              <button type="button" id="inspect-contest" class="button">检查完赛数据</button>
+              <a href="/api/reveal/log" target="_blank" rel="noopener">查看本机引擎日志</a>
+            </div>
+            <form id="merge-form" class="data-form">
+              <h3>正式榜与打星榜</h3>
+              <label for="star-file">打星榜 Event Feed</label>
+              <div class="output-address"><input id="star-file" required placeholder="打星榜 .ndjson 路径"><button type="button" data-pick="star-file" class="button">选择</button></div>
+              <label for="merge-output">合并输出</label>
+              <input id="merge-output" required placeholder="例如 ./combined.ndjson">
+              <button type="submit" class="button">合并双榜</button>
+            </form>
+            <form id="avatar-form" class="data-form">
+              <h3>牛客公开头像</h3>
+              <p class="muted small">个人赛默认以队伍 ID 匹配牛客 UID。团队赛使用包含 team_id 和 nowcoder_uid 的 TSV。</p>
+              <label for="avatar-mapping">TSV 对照表（可选）</label>
+              <div class="output-address"><input id="avatar-mapping" placeholder="TSV 文件路径"><button type="button" data-pick="avatar-mapping" class="button">选择</button></div>
+              <label for="avatar-output">比赛包输出目录（从单文件开始时填写）</label>
+              <input id="avatar-output" placeholder="例如 ./contest-with-photos">
+              <div class="source-actions">
+                <button type="submit" class="button">获取公开头像</button>
+                <button type="button" id="cancel-tools" class="button" hidden>停止下载</button>
+              </div>
+            </form>
+          </div>
+        </details>
+        <details class="data-tools" id="award-tools">
+          <summary>奖项预览与设置</summary>
+          <div class="data-tool-content">
+            <button type="button" id="load-awards" class="button">读取当前比赛奖项</button>
+            <p class="muted small" id="award-metrics" hidden></p>
+            <div id="award-editor" hidden>
+              <form id="award-rules" class="data-form">
+                <h3>按正式名次分配奖项</h3>
+                <div class="award-quotas">
+                  <label>金牌<input id="gold-quota" type="number" min="0" step="1"></label>
+                  <label>银牌<input id="silver-quota" type="number" min="0" step="1"></label>
+                  <label>铜牌<input id="bronze-quota" type="number" min="0" step="1"></label>
+                  <label>名次奖<input id="rank-quota" type="number" min="0" step="1" placeholder="保持现有"></label>
+                </div>
+                <div id="group-quotas" class="award-quotas"></div>
+                <button type="submit" class="button">更新规则并预览</button>
+              </form>
+              <details class="eligible-teams">
+                <summary>可获奖队伍 ID 对照</summary>
+                <ul id="eligible-teams"></ul>
+              </details>
+              <div id="award-list"></div>
+              <div class="source-actions">
+                <button type="button" id="add-award" class="button">添加自定义奖项</button>
+                <button type="button" id="preview-awards" class="button">验证调整并预览</button>
+              </div>
+              <div class="award-save">
+                <div class="output-address">
+                  <input id="award-output" aria-label="另存 Event Feed 路径" placeholder="例如 ./contest-with-awards.ndjson">
+                  <button type="button" id="save-awards-feed" class="button">另存 Event Feed</button>
+                </div>
+                <div class="source-actions">
+                  <button type="button" id="save-awards-package" class="button">保存到比赛包</button>
+                  <label><input type="checkbox" id="replace-awards"> 覆盖已有 awards.json</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+        <p class="message" id="tools-message" role="status" hidden></p>
+      </section>
+      <dialog id="local-files" aria-labelledby="files-title">
+        <h2 id="files-title">选择本机数据</h2>
+        <form id="browse-form" class="output-address">
+          <input id="browse-path" aria-label="本机目录路径" autocomplete="off">
+          <button type="submit" class="button">打开目录</button>
+        </form>
+        <p id="browse-error" class="message" role="status" hidden></p>
+        <div class="source-actions">
+          <button type="button" id="browse-up" class="button">上一级</button>
+          <button type="button" id="browse-select" class="button">使用此目录</button>
+          <button type="button" id="browse-close" class="button">关闭</button>
+        </div>
+        <ul id="browse-entries"></ul>
+      </dialog>
       <p id="feedback" class="message action-feedback" role="status" hidden></p>
     </main>
   </body>

@@ -1,27 +1,34 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { createSource } from './sources.mjs';
+import { fallbackName, missingName, nameOnly } from './display-names.mjs';
 
 function describe(connection) {
   if (!connection) return null;
-  const { id, kind, value, health, error, updatedAt, data, showRealNames } = connection;
+  const { id, kind, value, health, error, updatedAt, data, showRealNames, includeUnofficialInRanking } = connection;
   return {
-    id, kind, value, health, error, updatedAt, showRealNames,
+    id, kind, value, health, error, updatedAt, showRealNames, includeUnofficialInRanking,
     contest: data?.contest ?? null, totals: data?.totals ?? null, notice: data?.notice ?? null,
+    revealReady: kind === 'feed-file' && data?.revealReady === true,
     teamCount: data?.rows.length ?? 0, problemCount: data?.problems.length ?? 0,
-    realNameCount: data?.rows.filter(row => row.realName).length ?? 0,
+    realNameCount: data?.rows.filter(row => nameOnly(row.realName)).length ?? 0,
   };
 }
 
-export function publicData(data, showRealNames) {
-  const { notice, ...board } = data;
+export function publicData(data, showRealNames, includeUnofficialInRanking = false) {
+  const { notice, revealReady, ...board } = data;
   const names = new Map();
-  const rows = board.rows.map(({ realName, ...row }) => {
-    if (showRealNames && realName) row.name = realName;
-    names.set(row.id, row.name);
-    return row;
+  const rows = board.rows.map(({ id, rank, combinedRank, name, realName, organization, unofficial, solved, penaltyMinutes, cells }) => {
+    const displayName = showRealNames ? nameOnly(realName) ?? fallbackName(name, id) : name;
+    names.set(id, displayName);
+    return { id, rank: includeUnofficialInRanking ? combinedRank ?? rank : rank, officialLeader: rank === 1,
+      name: displayName, organization: showRealNames ? '' : organization, unofficial, solved, penaltyMinutes, cells };
   });
-  const entries = board.queue.entries.map(entry => ({ ...entry, team: names.get(entry.teamId) ?? entry.team }));
-  return { ...board, rows, queue: { ...board.queue, entries } };
+  const { mode } = board.queue;
+  const entries = board.queue.entries.map(({ id, teamId, team, problem, status, verdict, minute, count }) => {
+    const item = { teamId, team: names.get(teamId) ?? (showRealNames ? missingName : team), problem, status };
+    return mode === 'summary' ? { ...item, count } : { ...item, id, verdict, minute };
+  });
+  return { ...board, rows, queue: { mode, entries } };
 }
 
 export function createControl(onChange, makeSource = createSource) {
@@ -35,7 +42,8 @@ export function createControl(onChange, makeSource = createSource) {
     const controller = new AbortController();
     const { signal } = controller;
     const connection = { id: ++sequence, kind: config.kind, value: config.value, updatedAt: null,
-      health: 'connecting', error: null, data: null, showRealNames: false, controller };
+      health: 'connecting', error: null, data: null, showRealNames: false,
+      includeUnofficialInRanking: config.includeUnofficialInRanking === true, controller, source };
     candidate = connection;
     onChange();
 
@@ -94,10 +102,19 @@ export function createControl(onChange, makeSource = createSource) {
     onChange();
   }
 
-  function setNames(id, enabled) {
+  function displayTarget(id, enabled) {
     const target = candidate?.id === id ? candidate : live?.id === id ? live : null;
     if (!target || !target.data || typeof enabled !== 'boolean') throw new Error('请先连接比赛并选择显示方式');
-    target.showRealNames = enabled;
+    return target;
+  }
+
+  function setNames(id, enabled) {
+    displayTarget(id, enabled).showRealNames = enabled;
+    onChange();
+  }
+
+  function setRanking(id, enabled) {
+    displayTarget(id, enabled).includeUnofficialInRanking = enabled;
     onChange();
   }
 
@@ -107,9 +124,16 @@ export function createControl(onChange, makeSource = createSource) {
   }
 
   return {
-    connect, start, setNames, close,
+    connect, start, setNames, setRanking, close,
+    handoff(id) {
+      const connection = candidate?.id === id ? candidate : live?.id === id ? live : null;
+      const complete = connection?.source.complete?.();
+      if (!complete || connection.health !== 'ready') throw new Error('请等待本机 Event Feed 完赛且全部判题完成。');
+      return complete;
+    },
     snapshot: () => ({ candidate: describe(candidate), live: describe(live) }),
-    onAir: () => live ? { health: live.health, updatedAt: live.updatedAt, data: publicData(live.data, live.showRealNames) }
+    onAir: () => live ? { health: live.health, updatedAt: live.updatedAt,
+      data: publicData(live.data, live.showRealNames, live.includeUnofficialInRanking) }
       : { health: 'connecting', updatedAt: null, data: null },
   };
 }

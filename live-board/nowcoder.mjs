@@ -1,3 +1,6 @@
+import { nameOnly } from './display-names.mjs';
+import { assignDisplayRanks } from './ranking.mjs';
+
 const origin = 'https://ac.nowcoder.com';
 const MINUTE = 60_000;
 
@@ -113,7 +116,7 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
       check(unofficial || (count(row.ranking) && row.ranking >= previousRank), '正式队伍排名顺序发生变化');
       if (!unofficial) previousRank = row.ranking;
       const name = text(row.userName) || teamId;
-      const realName = text(row.realName) || text(row.customInfo?.realName) || null;
+      const realName = nameOnly(row.realName) ?? nameOnly(row.customInfo?.realName);
       check(count(row.acceptedCount) && count(row.penaltyTime) && Array.isArray(row.scoreList) &&
         row.scoreList.length === problems.size, '队伍成绩不完整');
       const cells = [];
@@ -144,7 +147,8 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
         if (waiting) pendingEntries.push({ teamId, team: name, problem: problem.label, status: 'pending', count: waiting });
       }
       check(teamSolves === row.acceptedCount, '逐题过题数与总成绩不一致');
-      rows.push({ id: teamId, rank: unofficial ? null : row.ranking, name, realName, organization: row.school || '', unofficial,
+      rows.push({ id: teamId, sourceRank: count(row.ranking) ? row.ranking : null,
+        penaltyMs: row.penaltyTime, name, realName, organization: row.school || '', unofficial,
         solved: row.acceptedCount, penaltyMinutes: Math.floor(row.penaltyTime / MINUTE), cells });
     }
   }
@@ -158,6 +162,15 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
     });
   }
   check(ids.size === rankCount, '榜单总行数不完整');
+  if (rows.some(row => row.unofficial)) {
+    // An equal source rank by itself can also describe an unranked exhibition entry.
+    assignDisplayRanks(rows, (a, b) => a.sourceRank === b.sourceRank && a.solved === b.solved && a.penaltyMs === b.penaltyMs);
+  }
+  for (const row of rows) {
+    row.rank ??= row.unofficial ? null : row.sourceRank;
+    delete row.sourceRank;
+    delete row.penaltyMs;
+  }
   const phase = first.isContestFinished ? 'ended' : now >= contestBeginTime ? 'running' : 'scheduled';
   return {
     contest: { id: `nowcoder-${id}`, title: title || `牛客比赛 ${id}`, startedAt: contestBeginTime, endedAt: contestEndTime, phase },

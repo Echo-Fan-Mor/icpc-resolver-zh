@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createDemo } from './demo.mjs';
 import { EventFeed, parseFeed } from './feed.mjs';
@@ -14,15 +15,23 @@ export function createSource(options) {
 
   let feed;
   let lastVersion;
-  return { async load(signal) {
-    const info = await stat(options.feedFile);
-    const version = [info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':');
+  let completeFeed;
+  return { complete: () => completeFeed, async load(signal) {
+    let file = options.feedFile;
+    let info = await stat(file);
+    if (info.isDirectory()) {
+      file = join(file, 'event-feed.ndjson');
+      info = await stat(file);
+    }
+    const version = [file, info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':');
     if (version !== lastVersion) {
-      const candidate = parseFeed(await readFile(options.feedFile, { encoding: 'utf8', signal }));
+      const text = await readFile(file, { encoding: 'utf8', signal });
+      const candidate = parseFeed(text);
       const snapshot = candidate.snapshot();
       if (!snapshot) throw new Error('Event Feed 尚未包含比赛信息及题目');
       feed = candidate;
       lastVersion = version;
+      completeFeed = snapshot.revealReady ? { bytes: text, file } : undefined;
       return snapshot;
     }
     return feed.snapshot();

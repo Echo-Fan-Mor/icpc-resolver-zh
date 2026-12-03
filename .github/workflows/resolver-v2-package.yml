@@ -1,0 +1,82 @@
+name: Resolver v2.0.0 packages
+
+on:
+  push:
+    branches: [codex/resolver-v2.0.0]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and package on macOS arm64
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Build pinned Resolver and offline packages
+        run: |
+          test "$(uname -m)" = arm64
+          git clone --branch v2.7.1470 --depth 1 https://github.com/icpctools/icpctools.git icpctools-upstream
+          python3 build.py --mac-app --windows --output-dir build/v2-packages
+      - name: Test portable and bundled Java engines
+        run: |
+          ditto -x -k build/v2-packages/ICPC-Resolver-ZH-2.7.1470.zip build/portable-smoke
+          ICPC_TEST_RESOLVER_HOME=build/portable-smoke/ICPC-Resolver-ZH node --test live-board/test/*.test.mjs
+          ICPC_TEST_RESOLVER_HOME='build/v2-packages/ICPC 滚榜.app/Contents/app' node --test live-board/test/reveal.test.mjs
+      - name: Collect archives and checksums
+        run: |
+          mkdir -p dist/v2.0.0
+          cp build/v2-packages/ICPC-Resolver-ZH-2.7.1470.zip dist/v2.0.0/ICPC-Resolver-ZH-v2.0.0-portable.zip
+          cp build/v2-packages/ICPC-Resolver-ZH-2.7.1470-windows-x64.zip dist/v2.0.0/ICPC-Resolver-ZH-v2.0.0-windows-x64.zip
+          ditto -c -k --sequesterRsrc --keepParent 'build/v2-packages/ICPC 滚榜.app' dist/v2.0.0/ICPC-Resolver-ZH-v2.0.0-macos-arm64.zip
+          git archive --format=zip --prefix=ICPC-Resolver-ZH-v2.0.0/ -o dist/v2.0.0/ICPC-Resolver-ZH-v2.0.0-source.zip HEAD
+          cp samples/school-logos-white.zip dist/v2.0.0/
+          cd dist/v2.0.0
+          shasum -a 256 *.zip > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+      - name: Upload versioned archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ICPC-Resolver-ZH-v2.0.0
+          path: dist/v2.0.0/*
+          if-no-files-found: error
+          compression-level: 0
+
+  windows-smoke:
+    name: Verify Windows x64 offline package
+    runs-on: windows-2025
+    timeout-minutes: 15
+    needs: package
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ICPC-Resolver-ZH-v2.0.0
+          path: build/download
+      - name: Test with the packaged Windows Java runtime
+        shell: pwsh
+        run: |
+          $zip = 'build/download/ICPC-Resolver-ZH-v2.0.0-windows-x64.zip'
+          $expected = (Select-String -Path 'build/download/SHA256SUMS.txt' -Pattern 'ICPC-Resolver-ZH-v2.0.0-windows-x64.zip').Line.Split(' ')[0]
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Windows archive checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath build/windows-smoke
+          $env:ICPC_TEST_RESOLVER_HOME = (Resolve-Path 'build/windows-smoke/ICPC-Resolver-Windows-x64').Path
+          $java = Join-Path $env:ICPC_TEST_RESOLVER_HOME 'runtime/bin/java.exe'
+          & $java -version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled Windows runtime failed' }
+          node --test live-board/test/reveal.test.mjs live-board/test/sources.test.mjs
