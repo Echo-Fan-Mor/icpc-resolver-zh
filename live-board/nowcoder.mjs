@@ -3,6 +3,9 @@ import { assignDisplayRanks } from './ranking.mjs';
 
 const origin = 'https://ac.nowcoder.com';
 const MINUTE = 60_000;
+const QUEUE_LIMIT = 30;
+
+class NowcoderNotStarted extends Error {}
 
 export function contestId(value) {
   value = typeof value === 'string' ? value.trim() : '';
@@ -26,12 +29,12 @@ function text(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-export function extractContestTitle(html, id) {
+function extractContestInfo(html, id) {
   const assignment = /<script\b[^>]*>\s*window\.pageInfo\s*=\s*(\{[\s\S]*?)\s*;\s*(?=window\.|<\/script>)/gi;
   for (const match of html.matchAll(assignment)) {
     try {
       const info = JSON.parse(match[1]);
-      if (String(info.contestId) === id && text(info.name)) return text(info.name);
+      if (String(info.contestId) === id && text(info.name)) return info;
     } catch {
       // Other scripts and incomplete bootstrap data do not provide a contest title.
     }
@@ -39,32 +42,95 @@ export function extractContestTitle(html, id) {
   throw new Error('比赛页面没有可核对的标题');
 }
 
+export function extractContestTitle(html, id) {
+  return text(extractContestInfo(html, id).name);
+}
+
 function requestSignal(signal) {
   const timeout = AbortSignal.timeout(12_000);
   return signal ? AbortSignal.any([timeout, signal]) : timeout;
 }
 
-async function publicTitle(id, signal) {
+async function publicContestInfo(id, signal) {
   const response = await fetch(`${origin}/acm/contest/${id}`, {
     headers: { Accept: 'text/html' }, cache: 'no-store', signal: requestSignal(signal), redirect: 'error',
   });
   check(response.ok, `比赛页面 HTTP ${response.status}`);
-  return extractContestTitle(await response.text(), id);
+  return extractContestInfo(await response.text(), id);
 }
 
-export function createNowcoderSource({ nowcoder: id, title: fallbackTitle }, getTitle = publicTitle, getPage = publicPage) {
+export function createNowcoderSource({ nowcoder: id, title: fallbackTitle }, getContestInfo = publicContestInfo,
+  getPage = publicPage, getSubmissions = publicSubmissions) {
   let officialTitle;
+  let schedule;
   return { async load(signal) {
-    const titleRequest = getTitle(id, signal).then(title => ({ title }), () => ({}));
-    const [data, titleResult] = await Promise.all([
-      fetchNowcoder(id, undefined, (contest, page) => getPage(contest, page, signal)),
-      titleRequest,
+    const [data, info] = await Promise.all([
+      fetchNowcoder(id, undefined, (contest, page) => getPage(contest, page, signal)).catch(error => {
+        if (error instanceof NowcoderNotStarted) return null;
+        throw error;
+      }),
+      getContestInfo(id, signal).catch(() => null),
     ]);
-    if (titleResult.title) officialTitle = titleResult.title;
-    data.contest.title = officialTitle || fallbackTitle || data.contest.title;
-    data.notice = titleResult.title ? null : officialTitle ? '比赛标题暂未更新，当前显示上次同步的标题' : '比赛标题暂不可用，当前显示备用标题';
+    const title = text(typeof info === 'string' ? info : info?.name);
+    if (title) officialTitle = title;
+    if (count(info?.startTime) && count(info.endTime) && info.endTime > info.startTime) {
+      schedule = { startedAt: info.startTime, endedAt: info.endTime };
+    }
+    const displayTitle = officialTitle || fallbackTitle || `牛客比赛 ${id}`;
+    if (!data) {
+      return { waitingForStart: true, contest: { id: `nowcoder-${id}`, title: displayTitle,
+        startedAt: schedule?.startedAt ?? null, endedAt: schedule?.endedAt ?? null, phase: 'scheduled' } };
+    }
+    data.contest.title = displayTitle;
+    data.notice = title ? null : officialTitle ? '比赛标题暂未更新，当前显示上次同步的标题' : '比赛标题暂不可用，当前显示备用标题';
+    const freeze = publicSubmissionFreeze(info, data.contest);
+    if (freeze) {
+      try {
+        const page = await getSubmissions(id, signal);
+        data.queue = submissionQueue(id, page, data, freeze);
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        data.notice = '公开提交列表暂不可用，队列显示待评测汇总';
+      }
+    }
     return data;
   } };
+}
+
+function publicSubmissionFreeze(info, contest) {
+  const settings = info?.settingInfo;
+  if (!settings || info.startTime !== contest.startedAt || info.endTime !== contest.endedAt ||
+      info.rankingVisible === false || settings.needPassword || settings.submitOnlySelf ||
+      (settings.forceOnlyMyStatusFilter && contest.phase !== 'ended')) return null;
+  if (!settings.needRankFrozen) return { from: Infinity, through: Infinity };
+  const duration = Number(settings.rankFrozenMillisecond);
+  const after = Number(settings.rankEndFrozenMillisecond ?? 0);
+  if (!count(duration) || !count(after)) return null;
+  return { from: duration > 0 ? contest.endedAt - duration : Infinity, through: contest.endedAt + after };
+}
+
+function submissionQueue(id, page, data, freeze, now = Date.now()) {
+  const meta = page?.basicInfo;
+  const { startedAt, endedAt } = data.contest;
+  check(String(meta?.contestId) === id && meta.pageCurrent === 1 && Array.isArray(page.data), '提交列表无效');
+  const labels = new Map(data.problems.map(problem => [problem.id, problem.label]));
+  const submissions = new Map();
+  for (const row of page.data) {
+    const { submissionId, userId, problemId, submitTime, userName, statusMessage } = row;
+    const problem = labels.get(String(problemId));
+    if (!problem || userId == null || submissionId == null || !count(submitTime) || submitTime < startedAt || submitTime >= endedAt) continue;
+    const key = String(submissionId);
+    const hidden = now >= freeze.from && now <= freeze.through && submitTime >= freeze.from;
+    const verdict = hidden ? null : text(statusMessage) || null;
+    const pending = !verdict || /排队|待评测|待判|正在判题|判题中|评测中|等待|^pending$|^judging$|^queued$/i.test(verdict);
+    const accepted = verdict && /^(答案正确|通过|AC|Accepted)$/i.test(verdict);
+    const status = hidden ? 'frozen' : pending ? 'pending' : accepted ? 'accepted' : 'rejected';
+    submissions.set(key, { submitTime, entry: { id: key, teamId: String(userId), team: text(userName) || String(userId),
+      problem, status, verdict, minute: Math.floor((submitTime - startedAt) / MINUTE) } });
+  }
+  const entries = [...submissions.values()].sort((a, b) => b.submitTime - a.submitTime ||
+    b.entry.id.localeCompare(a.entry.id, 'en', { numeric: true })).slice(0, QUEUE_LIMIT);
+  return { mode: 'submissions', entries: entries.map(({ entry }) => entry) };
 }
 
 export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Date.now()) {
@@ -95,16 +161,19 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
   let previousRank = 0;
   function addPage(page, number) {
     const meta = page?.basicInfo;
-    // The contest-only filter is redundant when Nowcoder explicitly reports that upsolving is unavailable.
-    const runningWithoutUpsolving = page?.isContestFinished === false && meta?.onlyContestRank === true &&
-      meta.onlyContestRankApplied === false && meta.postContestRankReason === 'NOT_ENDED' &&
-      meta.postContestRankEnabled === false && meta.postContestAppendEnabled === false;
     check(meta && String(meta.contestId) === id && meta.pageCurrent === number &&
-      (meta.onlyContestRankApplied === true || runningWithoutUpsolving) &&
       meta.pageCount === pageCount && meta.pageSize === pageSize && meta.rankCount === rankCount &&
       meta.rankType === info.rankType && meta.rankScope === info.rankScope && meta.contestBeginTime === contestBeginTime &&
       meta.contestEndTime === contestEndTime && page.isContestFinished === first.isContestFinished &&
+      meta.onlyContestRankApplied === info.onlyContestRankApplied && meta.postContestRankReason === info.postContestRankReason &&
       signature === problemSignature(page), `第 ${number} 页的元数据发生变化`);
+    // Replay contests never use the post-contest standings, so Nowcoder leaves the filter unapplied.
+    const noUpsolving = meta.onlyContestRankApplied === false &&
+      meta.postContestRankEnabled === false && meta.postContestAppendEnabled === false;
+    const liveContest = page.isContestFinished === false && meta.onlyContestRank === true && meta.postContestRankReason === 'NOT_ENDED';
+    const replayContest = meta.postContestRankReason === 'REPLAY_CONTEST';
+    check(meta.onlyContestRankApplied === true || (noUpsolving && (liveContest || replayContest)),
+      `第 ${number} 页未确认仅包含赛时成绩`);
     const expected = Math.max(0, Math.min(pageSize, rankCount - (number - 1) * pageSize));
     check(Array.isArray(page.rankData) && page.rankData.length === expected, `第 ${number} 页的行数不完整`);
     for (const row of page.rankData) {
@@ -175,7 +244,7 @@ export async function fetchNowcoder(id, title, fetchPage = publicPage, now = Dat
   return {
     contest: { id: `nowcoder-${id}`, title: title || `牛客比赛 ${id}`, startedAt: contestBeginTime, endedAt: contestEndTime, phase },
     source: 'nowcoder', problems: [...problems.values()], rows, totals: { solves, attempts, pending },
-    queue: { mode: 'summary', entries: pendingEntries.slice(0, 40) },
+    queue: { mode: 'summary', entries: pendingEntries.slice(0, QUEUE_LIMIT) },
   };
 }
 
@@ -186,7 +255,26 @@ async function publicPage(id, page, signal) {
     signal: requestSignal(signal), redirect: 'error',
   });
   check(response.ok, `第 ${page} 页 HTTP ${response.status}`);
+  const envelope = await response.json().catch(error => {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new Error(`牛客榜单：第 ${page} 页 HTTP ${response.status}，响应格式无效`);
+  });
+  const message = text(envelope?.msg).slice(0, 160);
+  if (page === 1 && envelope?.code === 1 && message === '比赛尚未开始') throw new NowcoderNotStarted(message);
+  const code = Number.isInteger(envelope?.code) ? `，业务码 ${envelope.code}` : '';
+  check(envelope?.code === 0 && envelope.data,
+    `第 ${page} 页 HTTP ${response.status}${code}：${message || '未返回公开赛时榜单'}`);
+  return envelope.data;
+}
+
+async function publicSubmissions(id, signal) {
+  const search = new URLSearchParams({ id, page: '1', pageSize: String(QUEUE_LIMIT), contestTypeList: 'contest' });
+  const response = await fetch(`${origin}/acm-heavy/acm/contest/status-list?${search}`, {
+    headers: { Referer: `${origin}/acm/contest/${id}`, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+    signal: requestSignal(signal), redirect: 'error',
+  });
+  check(response.ok, `提交列表 HTTP ${response.status}`);
   const envelope = await response.json();
-  check(envelope.code === 0 && envelope.data, `第 ${page} 页未返回公开赛时榜单`);
+  check(envelope.code === 0 && envelope.data, '未返回公开提交列表');
   return envelope.data;
 }

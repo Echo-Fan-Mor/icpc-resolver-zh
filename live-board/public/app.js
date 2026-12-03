@@ -1,4 +1,5 @@
 import { watchReveal } from './reveal-view.js';
+import { enableHudWindows } from './hud-windows.js';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
@@ -7,6 +8,8 @@ const head = byId('board-head');
 const body = byId('board-rows');
 const chart = byId('problem-chart');
 const queue = byId('queue');
+const progressBar = byId('contest-progress');
+const progressText = byId('contest-progress-text');
 const number = new Intl.NumberFormat('zh-CN');
 const timeOfDay = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,7 +23,7 @@ let connected = false;
 let domRows = new Map();
 let oldCells = new Map();
 let chartRows = new Map();
-let oldQueue = new Map();
+let queueRows = new Map();
 let columnKey = '';
 let problemColumns = new Map();
 let selectedRow;
@@ -59,24 +62,35 @@ function logoImage() {
   return image;
 }
 
-function refreshClock() {
+function refreshContestTime() {
   const contest = current?.data?.contest;
+  const now = Date.now();
+  const start = contest?.startedAt;
+  const end = contest?.endedAt;
+  const hasStart = Number.isFinite(start);
+  const hasEnd = Number.isFinite(end);
+  const ended = contest?.phase === 'ended' || (hasEnd && now >= end);
+  const before = !ended && (hasStart ? now < start : contest?.phase === 'scheduled');
   let label = '比赛剩余';
   let value = '--:--:--';
-  if (contest) {
-    const now = Date.now();
-    const before = contest.phase === 'scheduled' && now < contest.startedAt;
-    const target = before ? contest.startedAt : contest.endedAt;
-    if (before) label = '距离开赛';
-    if (contest.phase === 'ended') value = '00:00:00';
-    else if (target !== null) {
-      const seconds = Math.max(0, Math.ceil((target - now) / 1000));
-      value = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-        .map(part => String(part).padStart(2, '0')).join(':');
-    }
+  const target = before ? start : end;
+  if (before) label = '距离开赛';
+  if (ended) value = '00:00:00';
+  else if (Number.isFinite(target)) {
+    const seconds = Math.max(0, Math.ceil((target - now) / 1000));
+    value = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map(part => String(part).padStart(2, '0')).join(':');
   }
   setText(byId('clock-label'), label);
   setText(byId('clock'), value);
+
+  const percent = ended ? 100 : before ? 0 : hasStart && hasEnd && end > start ? (now - start) * 100 / (end - start) : null;
+  const state = !contest ? '等待比赛数据'
+    : ended ? phaseNames.ended : before ? phaseNames.scheduled
+      : contest.phase === 'frozen' ? phaseNames.frozen : percent === null ? '等待比赛时间' : '比赛进行中';
+  if (percent === null) progressBar.removeAttribute('value');
+  else if (!progressBar.hasAttribute('value') || progressBar.value !== percent) progressBar.value = percent;
+  setText(progressText, percent === null ? state : `${state} · ${number.format(Math.floor(percent * 10) / 10)}%`);
 }
 
 function renderSignal() {
@@ -133,26 +147,41 @@ function flash(node) {
 function renderQueue(data, animate) {
   const { mode, entries } = data.queue;
   const summary = mode === 'summary';
-  setText(byId('queue-mode'), summary ? '按队伍与题汇总' : '最近 40 条');
-  const nextQueue = new Map();
-  const elements = entries.map(entry => {
-    const row = element('li', `queue-row${summary ? ' summary' : ''}`);
-    row.dataset.status = entry.status;
-    const team = element('span', 'queue-team');
-    setName(team, entry.team);
-    if (!summary) row.append(element('span', 'queue-time', `${entry.minute}′`));
-    const label = summary ? `${entry.count} 待判` : entry.verdict || statusNames[entry.status];
-    const verdict = element('span', 'queue-verdict', label.length > 7 ? statusNames[entry.status] : label);
-    verdict.title = label;
-    row.append(team, element('span', 'queue-problem', entry.problem), verdict);
-    if (!summary) {
-      if (animate && entry.status === 'accepted' && oldQueue.has(entry.id) && oldQueue.get(entry.id) !== 'accepted') flash(verdict);
-      nextQueue.set(entry.id, entry.status);
+  setText(byId('queue-mode'), summary ? '待评测汇总' : '最近 30 条');
+  const nextRows = new Map();
+  for (const entry of entries) {
+    const key = summary ? JSON.stringify([mode, entry.teamId, entry.problem]) : `submission:${entry.id}`;
+    let row = queueRows.get(key);
+    if (!row) {
+      const node = element('li', `queue-row${summary ? ' summary' : ''}`);
+      const time = summary ? null : element('span', 'queue-time');
+      const team = element('span', 'queue-team');
+      const problem = element('span', 'queue-problem');
+      const verdict = element('span', 'queue-verdict');
+      if (time) node.append(time);
+      node.append(team, problem, verdict);
+      row = { node, time, team, problem, verdict };
     }
-    return row;
-  });
-  queue.replaceChildren(...elements);
-  oldQueue = nextQueue;
+    const previous = row.node.dataset.status;
+    row.node.dataset.status = entry.status;
+    setName(row.team, entry.team);
+    setText(row.problem, entry.problem);
+    if (row.time) setText(row.time, `${entry.minute}′`);
+    const label = summary ? `${entry.count} 待判` : entry.verdict || statusNames[entry.status];
+    setText(row.verdict, label);
+    row.verdict.title = label;
+    if (animate && entry.status === 'accepted' && previous && previous !== 'accepted') flash(row.verdict);
+    nextRows.set(key, row);
+  }
+  for (const [key, row] of queueRows) {
+    if (!nextRows.has(key)) row.node.remove();
+  }
+  let position = queue.firstElementChild;
+  for (const { node } of nextRows.values()) {
+    if (node !== position) queue.insertBefore(node, position);
+    position = node.nextElementSibling;
+  }
+  queueRows = nextRows;
   const empty = byId('queue-empty');
   empty.hidden = entries.length > 0;
   setText(empty, summary ? '当前没有公开的待评测汇总' : '尚无公开提交');
@@ -397,24 +426,29 @@ function watchLive() {
       setText(byId('source'), sourceNames[next.data.source] || next.data.source);
       if (!sameContest) {
         board.parentElement.scrollTop = 0;
+        queue.replaceChildren();
+        queueRows.clear();
         queue.scrollTop = 0;
-        chart.scrollTop = 0;
+        chart.parentElement.scrollTop = 0;
       }
       renderStats(next.data);
       renderQueue(next.data, animate);
       renderBoard(next.data, animate);
     }
     renderSignal();
-    refreshClock();
+    refreshContestTime();
   };
   stream.onerror = () => { connected = false; renderSignal(); };
-  setInterval(refreshClock, 250);
+  setInterval(refreshContestTime, 250);
 }
 
 if (document.documentElement.dataset.view === 'resolve') {
   clearBoard();
   watchReveal({ renderBoard, showFocus, clearBoard, renderAward, reducedMotion });
-} else watchLive();
+} else {
+  enableHudWindows(document.querySelector('.dashboard'));
+  watchLive();
+}
 
 const fullscreen = byId('fullscreen');
 fullscreen.hidden = !document.fullscreenEnabled;

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { open, readFile, realpath } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -12,7 +13,7 @@ const flags = { port: { type: 'string' }, interval: { type: 'string' }, nowcoder
   'resolver-home': { type: 'string' }, reveal: { type: 'string' }, 'reveal-speed': { type: 'string' },
   'reveal-hold': { type: 'string' }, 'reveal-mode': { type: 'string' }, 'reveal-style': { type: 'string' },
   'reveal-bands': { type: 'string' }, 'reveal-font': { type: 'string' }, 'lan-viewers': { type: 'boolean' },
-  'include-unofficial-in-ranking': { type: 'boolean' }, help: { type: 'boolean' } };
+  'include-unofficial-in-ranking': { type: 'boolean' }, open: { type: 'boolean' }, help: { type: 'boolean' } };
 
 function sourceOptions(kind, value) {
   value = typeof value === 'string' ? value.trim() : '';
@@ -37,6 +38,7 @@ function readOptions() {
   if (values.help) {
     console.log(`用法：node live-board/server.mjs [--port 4173]
   无参数                        启动导播控制台和演练画面
+  --open                        启动服务后用默认浏览器打开控制台
   --nowcoder <比赛 ID 或链接>    轮询公开 ICPC 赛时榜单，可用 --title 设置备用标题
   --feed-file <NDJSON 文件>      读取本地 Event Feed，可由本地进程持续更新
   --feed-url <公开 HTTP(S) URL>   订阅直播 Event Feed
@@ -75,11 +77,21 @@ function readOptions() {
   });
   return {
     port, source: source && { ...source, title: values.title, includeUnofficialInRanking: values['include-unofficial-in-ranking'] },
-    engineHome: values['resolver-home'], lanViewers: values['lan-viewers'] === true, playback,
+    engineHome: values['resolver-home'], lanViewers: values['lan-viewers'] === true, openConsole: values.open === true, playback,
     mode: revealMode(values['reveal-mode'] ?? 'scoreboard'),
     projection: projectionSettings({ style: values['reveal-style'], bands: values['reveal-bands'], font: values['reveal-font'] }),
     revealFile: kind === 'reveal' ? values.reveal === 'demo' ? revealSample : sourceOptions('feed-file', values.reveal).feedFile : null,
   };
+}
+
+function openInBrowser(url) {
+  const [command, ...args] = process.platform === 'win32' ? ['rundll32.exe', 'url.dll,FileProtocolHandler']
+    : process.platform === 'darwin' ? ['open'] : ['xdg-open'];
+  const browser = spawn(command, [...args, url], { stdio: 'ignore', detached: true, windowsHide: true });
+  const showAddress = () => console.error(`未能自动打开浏览器，请访问 ${url}`);
+  browser.once('error', showAddress);
+  browser.once('exit', code => { if (code !== 0) showAddress(); });
+  browser.unref();
 }
 
 function eventStream() {
@@ -122,11 +134,11 @@ async function readJson(req, limit) {
   return body;
 }
 
-async function run({ port, source, engineHome, revealFile, playback, projection, mode, lanViewers }) {
+async function run({ port, source, engineHome, revealFile, playback, projection, mode, lanViewers, openConsole }) {
   const files = new Map();
   for (const [file, mime] of [['index.html', 'text/html'], ['app.js', 'text/javascript'], ['styles.css', 'text/css'],
     ['control.html', 'text/html'], ['control.js', 'text/javascript'], ['control.css', 'text/css'],
-    ['theme.js', 'text/javascript'], ['theme.css', 'text/css'], ['reveal-view.js', 'text/javascript'],
+    ['theme.js', 'text/javascript'], ['theme.css', 'text/css'], ['reveal-view.js', 'text/javascript'], ['hud-windows.js', 'text/javascript'],
     ['operator-view.js', 'text/javascript']]) {
     files.set(`/${file}`, { body: await readFile(new URL(`./public/${file}`, import.meta.url)), mime });
   }
@@ -203,7 +215,7 @@ async function run({ port, source, engineHome, revealFile, playback, projection,
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const screens = new Set(['/screen/hud', '/screen/resolve']);
   const viewerRoutes = new Set(['/api/stream', '/api/snapshot', '/api/reveal', '/api/reveal/stream',
-    '/app.js', '/styles.css', '/theme.js', '/theme.css', '/reveal-view.js']);
+    '/app.js', '/styles.css', '/theme.js', '/theme.css', '/reveal-view.js', '/hud-windows.js']);
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -285,13 +297,20 @@ async function run({ port, source, engineHome, revealFile, playback, projection,
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, lanViewers ? '0.0.0.0' : '127.0.0.1', resolve);
+  }).catch(error => {
+    if (error.code === 'EADDRINUSE') {
+      throw new Error(`端口 ${port} 已被占用。若导播台已经运行，请打开 http://127.0.0.1:${port}/，也可以用 --port 指定其他端口。`);
+    }
+    throw error;
   });
   server.on('close', () => { control.close(); reveal.close(); tools.close(); });
-  console.log(`导播控制台 http://127.0.0.1:${port}/`);
-  console.log(`直播画面 http://127.0.0.1:${port}/screen/hud`);
-  console.log(`网页揭榜 http://127.0.0.1:${port}/screen/resolve`);
+  const url = `http://127.0.0.1:${port}/`;
+  console.log(`导播控制台 ${url}`);
+  console.log(`直播画面 ${url}screen/hud`);
+  console.log(`网页揭榜 ${url}screen/resolve`);
   if (source) control.connect(source, true);
   if (revealFile) reveal.prepare(revealFile, { mode });
+  if (openConsole) openInBrowser(url);
 }
 
 try {

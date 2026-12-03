@@ -16,6 +16,7 @@ const fields = {
   'feed-file': ['本机数据路径', '例如 ./samples/event-feed.ndjson', '直播使用 NDJSON。揭榜也支持 JSON、XML 和比赛包目录。'],
 };
 const displayTime = new Intl.DateTimeFormat('zh-CN', { timeStyle: 'medium', hourCycle: 'h23' });
+const displayStart = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' });
 const count = new Intl.NumberFormat('zh-CN');
 let state = { candidate: null, live: null };
 let connected = false;
@@ -66,7 +67,8 @@ function renderInput() {
 function render() {
   const { candidate, live } = state;
   const ready = candidate?.health === 'ready';
-  const hasData = Boolean(candidate?.contest);
+  const waiting = candidate?.health === 'waiting';
+  const hasData = Boolean(candidate?.totals) && !waiting;
   const same = candidate && candidate.id === live?.id;
   const pending = candidate?.health === 'connecting' && kind.value === candidate.kind &&
     (kind.value === 'demo' || input.value.trim() === candidate.value);
@@ -78,12 +80,15 @@ function render() {
   byId('prepare-reveal').disabled = !connected || busy;
   byId('start').disabled = !connected || busy || !ready;
   text('start', same ? '打开直播画面' : '一键开播');
-  pill('connection-state', ready ? '已连接' : candidate?.health === 'connecting' ? '连接中'
+  pill('connection-state', ready ? '已连接' : waiting ? '等待开赛' : candidate?.health === 'connecting' ? '连接中'
     : candidate ? (hasData ? '同步中断' : '连接失败') : '等待连接',
-    ready ? 'ready' : candidate?.health === 'connecting' ? 'connecting' : candidate ? (hasData ? 'stale' : 'failed') : '');
+    ready ? 'ready' : waiting || candidate?.health === 'connecting' ? 'connecting' : candidate ? (hasData ? 'stale' : 'failed') : '');
   text('candidate-title', candidate?.contest?.title || (candidate ? '等待比赛数据' : '暂无比赛'));
   text('candidate-source', candidate ? kinds[candidate.kind] + (candidate.kind === 'nowcoder' ? ` · ${candidate.value}` : '') : '');
   note('connection-message', candidate?.error);
+  const starts = candidate?.contest?.startedAt;
+  const schedule = starts > Date.now() ? `预计 ${displayStart.format(starts)} 开赛。` : '';
+  note('connection-wait', waiting ? `${schedule}牛客榜单开放后将自动同步。` : '');
   note('title-notice', candidate?.notice);
   byId('candidate-metrics').hidden = !hasData;
   if (hasData) {
@@ -114,7 +119,8 @@ function render() {
   byId('live-ranking-option').hidden = !live || same;
   rankLiveUnofficial.disabled = !connected || busy;
   rankLiveUnofficial.checked = live?.includeUnofficialInRanking === true;
-  text('air-help', same ? '当前连接已在投屏。' : live && candidate ? '新比赛开播前，投屏会继续显示当前比赛。' : '连接成功即可开播。');
+  text('air-help', same ? '当前连接已在投屏。' : live && candidate ? '新比赛开播前，投屏会继续显示当前比赛。'
+    : waiting ? '首份榜单同步成功后即可开播。' : '连接成功即可开播。');
   byId('output').hidden = !live;
   byId('live-handoff').hidden = !live?.revealReady;
   byId('live-handoff').disabled = !connected || busy || live?.health !== 'ready';

@@ -55,6 +55,40 @@ test('演练从真实提交待判到通过，并推高队伍名次', () => {
   assert.ok(after.rows.find(row => row.id === '2').rank < before.rows.find(row => row.id === '2').rank);
 });
 
+test('Event Feed 按提交时间保留最新 30 条，判决与重判原位更新', () => {
+  const feed = new EventFeed();
+  const add = (type, data) => feed.apply({ type, data });
+  add('contest', { id: 'queue-demo', name: '提交队列演练', duration: '1:00:00' });
+  add('teams', { id: 'team' });
+  add('problems', { id: 'A' });
+  add('judgement-types', { id: 'AC', name: '通过', solved: true });
+  add('judgement-types', { id: 'WA', name: '答案错误', penalty: true });
+  const submit = number => add('submissions', { id: `s${number}`, team_id: 'team', problem_id: 'A',
+    contest_time: `0:00:${String(number).padStart(2, '0')}` });
+  const judge = (number, verdict) => add('judgements', { id: `j${number}`, submission_id: `s${number}`,
+    judgement_type_id: verdict });
+  for (let number = 30; number >= 1; number--) submit(number);
+  const original = feed.snapshot().queue.entries;
+  const ids = (latest, oldest) => Array.from({ length: latest - oldest + 1 }, (_, index) => `s${latest - index}`);
+  assert.deepEqual(original.map(row => row.id), ids(30, 1));
+  assert.equal(original.at(-1).status, 'pending');
+  judge(1, 'WA');
+  judge(29, 'AC');
+  const judged = feed.snapshot().queue.entries;
+  assert.deepEqual(judged.map(row => row.id), ids(30, 1));
+  assert.equal(judged.at(-1).verdict, '答案错误');
+  assert.equal(judged[1].verdict, '通过');
+  submit(32);
+  submit(31);
+  judge(1, 'AC');
+  judge(29, 'WA');
+  const rolled = feed.snapshot();
+  assert.deepEqual(rolled.queue.entries.map(row => row.id), ids(32, 3));
+  assert.equal(rolled.queue.entries[3].verdict, '答案错误');
+  assert.equal(rolled.totals.attempts, 32);
+  assert.equal(rolled.totals.solves, 1);
+});
+
 test('本地文件临时半写入后仍能恢复，已读快照不被污染', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'icpc-feed-'));
   try {
@@ -99,6 +133,75 @@ test('牛客混排按正式队伍计名次，保留源罚时、打星和真实�
   assert.equal(data.rows[1].rank, null);
   assert.deepEqual(data.totals, { solves: 1, attempts: 3, pending: 1 });
   assert.deepEqual(data.queue, { mode: 'summary', entries: [{ teamId: '2', team: '队伍 2', problem: 'A', status: 'pending', count: 1 }] });
+});
+
+test('牛客公开提交按真实 ID 和时间更新，限制访问时保留待评测汇总', async () => {
+  const page = number => nowcoderPage(number);
+  const info = { name: '队列测试赛', startTime: 1000, endTime: 301_000, settingInfo: {} };
+  const submissions = Array.from({ length: 30 }, (_, index) => ({ submissionId: index + 1, userId: 1,
+    userName: '队伍 1', problemId: 101, submitTime: 1001 + index * 1000, statusMessage: '正在判题' }));
+  let requests = 0;
+  const source = createNowcoderSource({ nowcoder: '42' }, async () => info, async (_id, number) => page(number), async () => {
+    requests++;
+    return { basicInfo: { contestId: 42, pageCurrent: 1 }, data: submissions };
+  });
+  const before = await source.load();
+  assert.equal(before.queue.mode, 'submissions');
+  assert.equal(before.queue.entries[0].id, '30');
+  assert.equal(before.queue.entries.at(-1).status, 'pending');
+  submissions[0].statusMessage = '编译错误';
+  submissions[29].statusMessage = '答案正确';
+  const judged = await source.load();
+  assert.deepEqual(judged.queue.entries.map(row => row.id), before.queue.entries.map(row => row.id));
+  assert.equal(judged.queue.entries.at(-1).verdict, '编译错误');
+  assert.equal(judged.queue.entries[0].status, 'accepted');
+  submissions.push({ ...submissions[0], submissionId: 31, submitTime: 100_000 },
+    { ...submissions[0], submissionId: 32, submitTime: info.endTime });
+  const rolled = await source.load();
+  assert.equal(rolled.queue.entries.length, 30);
+  assert.equal(rolled.queue.entries[0].id, '31');
+  assert.equal(rolled.queue.entries.at(-1).id, '2');
+  assert.equal(rolled.queue.entries[1].verdict, '答案正确');
+  assert.deepEqual(rolled.totals, before.totals);
+  info.settingInfo.forceOnlyMyStatusFilter = true;
+  assert.equal((await source.load()).queue.mode, 'summary');
+  info.settingInfo.forceOnlyMyStatusFilter = false;
+  info.settingInfo.needPassword = true;
+  assert.equal((await source.load()).queue.mode, 'summary');
+  assert.equal(requests, 3);
+  info.settingInfo.needPassword = false;
+  const unavailable = createNowcoderSource({ nowcoder: '42' }, async () => info, async (_id, number) => page(number), async () => {
+    throw new Error('访问受限');
+  });
+  const fallback = await unavailable.load();
+  assert.equal(fallback.queue.mode, 'summary');
+  assert.match(fallback.notice, /公开提交列表暂不可用/);
+});
+
+test('牛客逐条队列在冻结期内遮蔽封榜后的判决，解封恢复公开结果', async () => {
+  const now = Date.now();
+  const startedAt = now - 240_000;
+  const endedAt = now - 1000;
+  const info = { name: '队列封榜赛', startTime: startedAt, endTime: endedAt,
+    settingInfo: { needRankFrozen: true, rankFrozenMillisecond: 100_000, rankEndFrozenMillisecond: 60_000 } };
+  const source = createNowcoderSource({ nowcoder: '42' }, async () => info, async (_id, number) => {
+    const page = nowcoderPage(number);
+    Object.assign(page.basicInfo, { contestBeginTime: startedAt, contestEndTime: endedAt });
+    page.isContestFinished = true;
+    return page;
+  }, async () => ({ basicInfo: { contestId: 42, pageCurrent: 1 }, data: [
+    { submissionId: 1, userId: 1, problemId: 101, submitTime: startedAt + 1000, statusMessage: '答案正确' },
+    { submissionId: 2, userId: 2, problemId: 101, submitTime: endedAt - 2000, statusMessage: '答案错误' },
+  ] }));
+  const frozen = (await source.load()).queue.entries;
+  assert.deepEqual(frozen.map(row => [row.id, row.status, row.verdict]), [
+    ['2', 'frozen', null], ['1', 'accepted', '答案正确'],
+  ]);
+  info.settingInfo.rankEndFrozenMillisecond = 0;
+  const thawed = (await source.load()).queue.entries;
+  assert.deepEqual(thawed.map(row => [row.id, row.status, row.verdict]), [
+    ['2', 'rejected', '答案错误'], ['1', 'accepted', '答案正确'],
+  ]);
 });
 
 function assertRankModes(data, officialRanks, combinedRanks) {
@@ -202,10 +305,74 @@ test('牛客未开放赛后补题时可显示赛中榜，包含赛后榜的响�
   assert.equal(standings.rows.length, 1);
   assert.equal(standings.totals.solves, 1);
   page.basicInfo.postContestAppendEnabled = true;
-  await assert.rejects(fetchNowcoder('42', '', async () => page), /元数据/);
+  await assert.rejects(fetchNowcoder('42', '', async () => page), /未确认仅包含赛时成绩/);
   page.basicInfo.postContestAppendEnabled = false;
   page.isContestFinished = true;
-  await assert.rejects(fetchNowcoder('42', '', async () => page), /元数据/);
+  await assert.rejects(fetchNowcoder('42', '', async () => page), /未确认仅包含赛时成绩/);
+});
+
+test('牛客重现赛在赛中和完赛后都接受明确未开放赛后榜的响应', async () => {
+  const page = (number, finished) => {
+    const result = nowcoderPage(number);
+    result.isContestFinished = finished;
+    Object.assign(result.basicInfo, { onlyContestRank: true, onlyContestRankApplied: false,
+      postContestRankReason: 'REPLAY_CONTEST', postContestRankEnabled: false, postContestAppendEnabled: false });
+    return result;
+  };
+  for (const finished of [false, true]) {
+    const data = await fetchNowcoder('42', '', async (_id, number) => page(number, finished), 201_000);
+    assert.equal(data.contest.phase, finished ? 'ended' : 'running');
+    assert.deepEqual(data.rows.map(row => row.id), ['1', '2']);
+  }
+  await assert.rejects(fetchNowcoder('42', '', async (_id, number) => {
+    const result = page(number, true);
+    if (number === 2) result.basicInfo.postContestAppendEnabled = true;
+    return result;
+  }), /第 2 页未确认仅包含赛时成绩/);
+});
+
+test('未开赛的牛客源显示赛前资料，榜单开放后自动就绪并区分其他业务错误', async t => {
+  const start = Date.now() + 120_000;
+  const end = start + 300_000;
+  const replies = { scheduled: { code: 1, msg: '比赛尚未开始', data: null },
+    denied: { code: 7, msg: '没有查看权限', data: null } };
+  let phase = 'scheduled';
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (!url.includes('real-time-rank-data')) {
+      return new Response(`<script>window.pageInfo = {"contestId":42,"name":"待开赛重现赛","startTime":${start},"endTime":${end}};</script>`);
+    }
+    if (phase !== 'open') return Response.json(replies[phase]);
+    const page = nowcoderPage(Number(new URL(url).searchParams.get('page')));
+    Object.assign(page.basicInfo, { contestBeginTime: start, contestEndTime: end, onlyContestRankApplied: false,
+      postContestRankReason: 'REPLAY_CONTEST', postContestRankEnabled: false, postContestAppendEnabled: false });
+    return Response.json({ code: 0, msg: 'OK', data: page });
+  });
+  const waiting = Promise.withResolvers();
+  const ready = Promise.withResolvers();
+  const source = createNowcoderSource({ nowcoder: '42' });
+  const controller = createControl(() => {
+    const { candidate } = controller.snapshot();
+    if (candidate?.health === 'waiting') waiting.resolve(candidate);
+    if (candidate?.health === 'ready') ready.resolve(candidate);
+  }, () => source);
+  try {
+    const id = controller.connect({ kind: 'nowcoder', value: '42', interval: 5 });
+    const candidate = await waiting.promise;
+    assert.equal(candidate.contest.title, '待开赛重现赛');
+    assert.equal(candidate.contest.startedAt, start);
+    assert.equal(candidate.totals, null);
+    assert.equal(candidate.error, null);
+    assert.equal(controller.onAir().data, null);
+    assert.throws(() => controller.start(id), /比赛尚未开始/);
+    phase = 'open';
+    assert.equal((await ready.promise).teamCount, 2);
+    controller.start(id);
+    assert.equal(controller.onAir().data.contest.title, '待开赛重现赛');
+  } finally {
+    controller.close();
+  }
+  phase = 'denied';
+  await assert.rejects(source.load(), /HTTP 200，业务码 7：没有查看权限/);
 });
 
 test('牛客标题取比赛页面中的赛事名称，校对比赛 ID 后再同步', async () => {

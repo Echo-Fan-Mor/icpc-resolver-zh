@@ -4,14 +4,22 @@ import { fallbackName, missingName, nameOnly } from './display-names.mjs';
 
 function describe(connection) {
   if (!connection) return null;
-  const { id, kind, value, health, error, updatedAt, data, showRealNames, includeUnofficialInRanking } = connection;
+  const { id, kind, value, health, error, updatedAt, data, preview, showRealNames, includeUnofficialInRanking } = connection;
   return {
     id, kind, value, health, error, updatedAt, showRealNames, includeUnofficialInRanking,
-    contest: data?.contest ?? null, totals: data?.totals ?? null, notice: data?.notice ?? null,
+    contest: preview ?? data?.contest ?? null, totals: data?.totals ?? null, notice: data?.notice ?? null,
     revealReady: kind === 'feed-file' && data?.revealReady === true,
     teamCount: data?.rows.length ?? 0, problemCount: data?.problems.length ?? 0,
     realNameCount: data?.rows.filter(row => nameOnly(row.realName)).length ?? 0,
   };
+}
+
+function openingPollDelay(startedAt, interval) {
+  if (!Number.isFinite(startedAt)) return interval;
+  const remaining = startedAt - Date.now();
+  if (remaining > 60_000) return Math.min(interval, remaining - 60_000);
+  if (remaining > 0) return Math.min(interval, 10_000, remaining);
+  return remaining >= -60_000 ? Math.min(interval, 10_000) : interval;
 }
 
 export function publicData(data, showRealNames, includeUnofficialInRanking = false) {
@@ -42,13 +50,14 @@ export function createControl(onChange, makeSource = createSource) {
     const controller = new AbortController();
     const { signal } = controller;
     const connection = { id: ++sequence, kind: config.kind, value: config.value, updatedAt: null,
-      health: 'connecting', error: null, data: null, showRealNames: false,
+      health: 'connecting', error: null, data: null, preview: null, showRealNames: false,
       includeUnofficialInRanking: config.includeUnofficialInRanking === true, controller, source };
     candidate = connection;
     onChange();
 
     function fail(error) {
       if (signal.aborted) return;
+      clearTimeout(deadline);
       const message = error instanceof Error ? error.message : String(error);
       if (message === connection.error) return;
       connection.health = 'stale';
@@ -64,6 +73,7 @@ export function createControl(onChange, makeSource = createSource) {
       if (signal.aborted) return;
       clearTimeout(deadline);
       connection.data = data;
+      connection.preview = null;
       connection.health = 'ready';
       connection.error = null;
       connection.updatedAt = Date.now();
@@ -79,8 +89,19 @@ export function createControl(onChange, makeSource = createSource) {
       let wait = config.interval;
       while (!signal.aborted) {
         try {
-          receive(await source.load(signal));
-          wait = config.interval;
+          const data = await source.load(signal);
+          if (signal.aborted) return;
+          if (data.waitingForStart) {
+            clearTimeout(deadline);
+            connection.preview = data.contest;
+            connection.health = 'waiting';
+            connection.error = null;
+            wait = openingPollDelay(data.contest.startedAt, config.interval);
+            onChange();
+          } else {
+            receive(data);
+            wait = config.interval;
+          }
         } catch (error) {
           fail(error);
           wait = Math.max(config.interval, Math.min(wait * 2, 120_000));
@@ -94,6 +115,9 @@ export function createControl(onChange, makeSource = createSource) {
   }
 
   function start(id) {
+    if (candidate?.id === id && candidate.health === 'waiting') {
+      throw new Error('比赛尚未开始，榜单开放后会自动同步');
+    }
     if (!candidate || candidate.id !== id || candidate.health !== 'ready') {
       throw new Error('请先连接比赛并等待数据同步成功');
     }
@@ -132,7 +156,7 @@ export function createControl(onChange, makeSource = createSource) {
       return complete;
     },
     snapshot: () => ({ candidate: describe(candidate), live: describe(live) }),
-    onAir: () => live ? { health: live.health, updatedAt: live.updatedAt,
+    onAir: () => live ? { health: live.health === 'waiting' ? 'stale' : live.health, updatedAt: live.updatedAt,
       data: publicData(live.data, live.showRealNames, live.includeUnofficialInRanking) }
       : { health: 'connecting', updatedAt: null, data: null },
   };

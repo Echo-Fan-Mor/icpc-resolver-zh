@@ -1,6 +1,7 @@
 import { assignDisplayRanks } from './ranking.mjs';
 
 const MINUTE = 60_000;
+const QUEUE_LIMIT = 30;
 const entityTypes = new Set(['problems', 'teams', 'organizations', 'submissions', 'judgements', 'judgement-types']);
 
 function timestamp(value) {
@@ -167,7 +168,7 @@ export class EventFeed {
       contest: { id: String(contest.id), title: contest.name, startedAt, endedAt, phase }, source,
       revealReady,
       problems: [...problemStats.values()], rows, totals: { solves, attempts: submissions.length, pending },
-      queue: { mode: 'submissions', entries: queue.slice(-40).reverse() },
+      queue: { mode: 'submissions', entries: queue.slice(-QUEUE_LIMIT).reverse() },
     };
   }
 }
