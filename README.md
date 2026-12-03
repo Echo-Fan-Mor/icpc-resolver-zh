@@ -2,31 +2,31 @@
 
 在浏览器中连接比赛、核对数据并控制投屏。赛中直播展示实时榜单、过题统计和提交队列。赛后由同一个导播台逐题揭晓封榜提交、更新名次并播放颁奖。网页揭榜与配套桌面版共用 ICPC Tools Resolver 引擎。
 
-[下载 v2.0.1](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.1) · [快速上手](#快速上手) · [赛中直播](#赛中直播) · [赛后揭榜](#赛后揭榜) · [项目结构](#项目结构)
+[下载 v2.0.1](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.1) · [版本说明](docs/releases/v2.0.1.md) · [快速上手](#快速上手) · [赛中直播](#赛中直播) · [赛后揭榜](#赛后揭榜) · [常见问题](#常见问题)
 
 ## 快速上手
 
-安装 **Node.js 22+**，确认终端可以运行 `node --version`，再完整解压运行包。直播可直接用 Node.js 和浏览器运行。网页揭榜及桌面版使用 Java 17+，Windows x64 和 macOS Apple 芯片包内置 Java。
+安装 **Node.js 22+**，用 `node --version` 确认安装成功，再完整解压运行包。直播使用 Node.js 和浏览器。使用通用便携包或源码运行网页揭榜时，还需要 **Java 17+**。Windows x64 和 macOS Apple 芯片包已内置 Java。
 
 | 运行包 | 导播台启动方式 |
 | --- | --- |
 | [Windows x64](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-windows-x64.zip) | 双击 `Start-Live-Board.bat`。 |
 | [macOS Apple 芯片](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-macos-arm64.zip) | 双击 `Start-Live-Board.command`，并将它与 `ICPC 滚榜.app` 放在同一目录。 |
-| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-portable.zip) | Windows 双击 `Start-Live-Board.bat`。macOS 双击 `Start-Live-Board.command`。Linux 在解压目录运行 `sh Start-Live-Board.command`，桌面环境通过 `xdg-open` 打开浏览器。 |
+| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-portable.zip) | 适用于 Linux、Intel Mac 等环境。Windows 双击 `Start-Live-Board.bat`，macOS 双击 `Start-Live-Board.command`，Linux 在解压目录运行 `sh Start-Live-Board.command`。 |
 
-启动后访问[本机导播台](http://127.0.0.1:4173/)。浏览器未自动打开时，可手动访问终端显示的地址。默认会开播内置演练，打开[直播画面](http://127.0.0.1:4173/screen/hud)即可核对显示。保留启动窗口，按 `Ctrl+C` 停止服务。端口被占用时，可在命令或启动脚本后加 `--port 4180`，并使用终端打印的新地址。
+默认启动后会开播内置演练。在[本机导播台](http://127.0.0.1:4173/)点击「打开当前画面」，即可核对榜单、过题统计和提交队列。使用期间保留启动窗口，在该窗口按 `Ctrl+C` 可停止服务及比赛同步。
 
-在源码目录或通用便携包目录，也可直接运行：
+也可以在源码目录或通用便携包目录用命令打开导播台。
 
 ```sh
 node live-board/server.mjs --open
 ```
 
-[完整源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/SHA256SUMS.txt) · [桌面版使用指南](docs/desktop.md)
+[完整源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/SHA256SUMS.txt) · [三校白底校徽](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/school-logos-white.zip) · [桌面版使用指南](docs/desktop.md)
 
 ## 赛中直播
 
-1. 在导播台选择牛客公开赛时榜单、本机 NDJSON、赛事方提供的 HTTP Event Feed 或内置演练，点「一键连接」。牛客重现赛使用重现赛自己的 ID。提前连接时会显示「等待开赛」，榜单开放后自动同步。
+1. 在导播台选择牛客公开赛时榜单、本机 NDJSON、赛事方提供的 HTTP Event Feed 或内置演练，点「一键连接」。牛客重现赛请填写重现赛自己的 ID，可在开赛前预连接。
 2. 在「连接结果」核对比赛名、队伍和题目数量。按需设置实名显示或打星选手是否计入展示名次。
 3. 点「一键开播」切换投屏。准备下一场比赛时，当前在播画面会继续更新。
 
@@ -50,7 +50,9 @@ node live-board/server.mjs --feed-file samples/event-feed.ndjson --open
 | [直播画面](http://127.0.0.1:4173/screen/hud) | 实时榜单、过题统计、提交队列和比赛进度 |
 | [揭榜画面](http://127.0.0.1:4173/screen/resolve) | 逐题揭晓、名次动画和颁奖 |
 
-直播页可拖动窗口标题栏，点击或聚焦窗口会置顶。`1`、`2`、`3` 分别开关过题统计、提交队列和实时榜单。同机 OBS 使用「浏览器」来源，可从导播台复制地址，或直接使用[直播净画面](http://127.0.0.1:4173/screen/hud?clean=1)和[揭榜净画面](http://127.0.0.1:4173/screen/resolve?clean=1)。同网设备只读投屏可在启动时加 `--lan-viewers`，再用导播电脑的局域网地址访问投屏页。
+直播页可拖动窗口标题栏，点击或聚焦窗口会置顶。`1`、`2`、`3` 分别开关过题统计、提交队列和实时榜单，刷新页面恢复默认布局。
+
+同机 OBS 使用「浏览器」来源，画布尺寸可先设为 `1920×1080`。赛中可从导播台复制[直播净画面](http://127.0.0.1:4173/screen/hud?clean=1)地址，赛后使用[揭榜净画面](http://127.0.0.1:4173/screen/resolve?clean=1)。同网设备只读投屏可在启动时加 `--lan-viewers`，再用导播电脑的局域网地址访问投屏页。
 
 ## 赛后揭榜
 
@@ -98,5 +100,16 @@ ICPC_TEST_RESOLVER_HOME=dist/ICPC-Resolver-ZH node --test live-board/test/*.test
 | `build/`、`dist/` | 本地构建缓存与产物 |
 
 [文档与模块索引](docs/README.md) · [样例选用指南](samples/README.md) · [问题反馈](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/issues)
+
+## 常见问题
+
+| 现象 | 处理方式 |
+| --- | --- |
+| 浏览器未自动打开 | 手动访问启动窗口打印的地址。Linux 桌面需要 `xdg-open` 才能自动打开浏览器。 |
+| 端口 4173 已被占用 | 已经启动导播台时可直接访问原地址。也可用 `node live-board/server.mjs --open --port 4180` 改用其他端口。 |
+| 牛客显示「等待开赛」 | 保持服务运行，榜单开放后会自动同步。显示「已连接」后即可开播。 |
+| 直播正常，网页揭榜提示找不到引擎 | 优先从完整运行包启动。使用源码时先执行 `python3 build.py --unpacked`，或用 `--resolver-home` 指定包含 `launcher.jar` 和 `lib/` 的目录。 |
+
+## 来源与许可证
 
 本项目基于 ICPC Tools Resolver，使用 ICPC Software License。[上游项目](https://github.com/icpctools/icpctools/tree/v2.7.1470/Resolver) · [许可证](LICENSE)
