@@ -1,48 +1,60 @@
-# ICPC 滚榜中文版 v2
+# ICPC 竞赛导播台 v2
 
-用同一个项目完成竞赛直播、HTML 赛后揭榜和桌面颁奖。网页直播显示实时榜单、过题统计和提交队列。赛后揭榜与桌面版共用 ICPC Tools Resolver，逐题揭晓封榜提交并更新名次。
+从浏览器连接比赛、核对数据并切换投屏。赛中实时画面显示榜单、过题统计和提交队列。比赛结束后，可以在同一个导播台逐题揭晓封榜提交并播放颁奖。
 
-[下载 v2.0.0](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.0) · [快速上手](#快速上手) · [项目结构](#项目结构) · [文档与样例](#文档与样例)
-
-## 下载
-
-| 运行包 | 适用环境 |
-| --- | --- |
-| [Windows x64 离线包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-windows-x64.zip) | 内置 Java 和中文字体。桌面版双击 `Start-Resolver.bat`。 |
-| [macOS Apple 芯片包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-macos-arm64.zip) | 内置 Java。桌面版打开 `ICPC 滚榜.app`。 |
-| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-portable.zip) | 桌面滚榜和网页揭榜需要 Java 17+。Windows 双击 `Start-Resolver.bat`，macOS 或桌面 Linux 运行 `./启动滚榜.command`。 |
-
-网页功能需要 Node.js 22+。[源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/SHA256SUMS.txt) · [v1.0.4 桌面版](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v1.0.4)
+[下载 v2.0.0](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.0) · [快速上手](#快速上手) · [投屏与 OBS](#投屏与-obs) · [赛后揭榜](#赛后揭榜)
 
 ## 快速上手
 
-### 网页直播
-
-在包含 `live-board/` 的目录运行以下命令。macOS 应用包中该目录位于 `ICPC 滚榜.app/Contents/app/`。
+安装 Node.js 22+，下载并解压运行包。进入包含 `live-board/` 的目录，然后在终端启动服务。
 
 ```sh
 node live-board/server.mjs
 ```
 
-打开[本机导播台](http://127.0.0.1:4173/)，选择内置演练、牛客公开榜单、本机 NDJSON 或 HTTP Event Feed。连接成功后点「一键开播」，再打开[直播投屏](http://127.0.0.1:4173/screen/hud)。[直播数据与 OBS 指南](docs/live-board.md)
+macOS 应用包中的工作目录为 `ICPC 滚榜.app/Contents/app/`。打开[本机导播台](http://127.0.0.1:4173/)。首次启动会自动开播内置演练，可直接打开[直播画面](http://127.0.0.1:4173/screen/hud)查看效果。
 
-### HTML 赛后揭榜
+如需换端口，在启动命令后加 `--port 4180`，打开地址时使用同一端口。在终端按 `Ctrl+C` 可关闭服务。
 
-在解压后的运行包中启动演练。源码目录先[构建 Resolver](#从源码构建)。
+## 赛中直播
 
-```sh
-node live-board/server.mjs --reveal demo
-```
+1. **连接比赛**。在导播台选择牛客公开赛时榜单、本机 NDJSON、HTTP Event Feed 或内置演练，填写数据源后点「一键连接」。
+2. **核对画面**。在「连接结果」检查比赛名称、队伍和题目数量。可选择打星选手是否计入展示名次，牛客提供可用姓名时可开启实名显示。
+3. **确认开播**。点「一键开播」后，直播投屏会切换到已确认的比赛。提前连接下一场时，当前在播画面继续更新。
 
-在[导播台的网页揭榜区](http://127.0.0.1:4173/#web-resolver)控制播放，在[揭榜投屏](http://127.0.0.1:4173/screen/resolve)观看。正式揭榜支持完赛 Event Feed 或已解压比赛包。导播台可检查完赛数据、合并双榜、编辑奖项，并在播放中切换「只滚榜」和「完整颁奖」。[揭榜操作与比赛包配置](docs/resolver-integration.md)
+[配置比赛数据源和直播显示](docs/live-board.md)
 
-### 桌面滚榜与颁奖
+## 投屏与 OBS
 
-按上表启动桌面版。点「载入示例」，检查比赛数据后，选择显示屏和投屏风格，再点「开始滚榜」。[桌面操作、快捷键与奖项设置](docs/desktop.md)
+| 页面 | 用途 |
+| --- | --- |
+| [导播台](http://127.0.0.1:4173/) | 连接比赛、检查数据、开播和控制揭榜 |
+| [直播画面](http://127.0.0.1:4173/screen/hud) | 赛中的实时榜单、过题统计和提交队列 |
+| [揭榜画面](http://127.0.0.1:4173/screen/resolve) | 赛后的逐题揭晓、名次动画和颁奖 |
+
+同机 OBS 使用「浏览器」来源。赛中直播可在导播台「投屏画面」复制地址，也可直接使用[直播净画面](http://127.0.0.1:4173/screen/hud?clean=1)。赛后可使用[揭榜净画面](http://127.0.0.1:4173/screen/resolve?clean=1)。
+
+## 赛后揭榜
+
+1. 在「连接比赛」中选择「本机文件或比赛包」，打开判题完成的 Event Feed 或已解压比赛包，再点「准备网页揭榜」。正在直播的本机 Event Feed 完赛后，可点「从完赛快照准备揭榜」。
+2. 在「网页揭榜」调整滚动速度、停留时间、投屏样式和颁奖模式，再点「应用播放设置」。播放中切换「只滚榜」和「完整颁奖」会保留已揭晓的成绩。
+3. 打开揭榜画面，在导播台点「开始播放」，也可手动推进、回退或回到封榜。
+
+可用「载入揭榜样例」离线演练。网页揭榜调用 ICPC Tools Resolver，导播台提供完赛检查、双榜合并和奖项编辑，揭榜投屏可展示校徽。[揭榜与颁奖操作指南](docs/resolver-integration.md)
+
+## 下载与运行环境
+
+| 运行包 | 导播台所需环境 |
+| --- | --- |
+| [Windows x64 离线包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-windows-x64.zip) | 需要 Node.js 22+，包内包含揭榜所需的 Java。 |
+| [macOS Apple 芯片包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-macos-arm64.zip) | 需要 Node.js 22+，应用包内包含揭榜所需的 Java。 |
+| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-portable.zip) | 需要 Node.js 22+，使用网页揭榜时还需 Java 17+。 |
+
+[源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/ICPC-Resolver-ZH-v2.0.0-source.zip) · [下载校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.0/SHA256SUMS.txt)
 
 ## 从源码构建
 
-需要 Git、Python 3 和 JDK 17+。上游引擎锁定为 ICPC Tools `v2.7.1470`，构建脚本会核对上游提交。
+从仓库根目录运行 `node live-board/server.mjs` 即可启动直播导播台。准备网页揭榜时，需要 Git、Python 3 和 JDK 17+ 来构建锁定版本的 Resolver。
 
 ```sh
 git clone --branch codex/resolver-v2.0.0 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
@@ -52,24 +64,12 @@ python3 build.py --unpacked
 node live-board/server.mjs --reveal demo
 ```
 
-`--unpacked` 生成可直接使用的 `dist/ICPC-Resolver-ZH/`。[构建参数与测试入口](docs/README.md#构建与测试)
+[`build.py`](build.py) 将引擎输出到 `dist/ICPC-Resolver-ZH/`。[构建参数与测试入口](docs/README.md#构建与测试)
 
 ## 项目结构
 
-| 路径 | 职责 |
-| --- | --- |
-| [`live-board/`](live-board/) | Node 服务、数据接入、网页导播台与投屏，以及回归测试 |
-| [`src/`](src/) | Java 桌面启动器、完赛检查、网页揭榜桥接和数据工具 |
-| [`patches/`](patches/) · [`translations/`](translations/) | 上游 Resolver 补丁和汉化资源 |
-| [`scripts/`](scripts/) · [`build.py`](build.py) | 各平台启动脚本和构建打包入口 |
-| [`docs/`](docs/) · [`samples/`](samples/) | 使用与维护文档、演练数据和校徽素材 |
+- [`live-board/`](live-board/) 包含导播台、投屏页面、直播数据接入、揭榜播放和测试。
+- [`src/`](src/) 包含与原 Resolver 连接的 Java 工具和桌面启动器。[上游补丁](patches/) · [中文资源](translations/)
+- [文档与模块索引](docs/README.md) · [离线演练与校徽样例](samples/README.md) · [配套桌面滚榜手册](docs/desktop.md)
 
-## 文档与样例
-
-- [文档索引与模块说明](docs/README.md)
-- [样例选用指南](samples/README.md)，涵盖校徽演练、罚时赛、得分赛和正式／打星双榜
-- [问题反馈](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/issues)，请附版本、运行平台、复现步骤和相关日志
-
-## 来源与许可证
-
-本项目基于 ICPC Tools Resolver `v2.7.1470`，使用 ICPC Software License，采用 **vibe coding** 方式开发。[上游项目](https://github.com/icpctools/icpctools/tree/v2.7.1470/Resolver) · [许可证](LICENSE)
+本项目基于 ICPC Tools Resolver `v2.7.1470`，使用 ICPC Software License，采用 **vibe coding** 方式开发。[上游项目](https://github.com/icpctools/icpctools/tree/v2.7.1470/Resolver) · [许可证](LICENSE) · [问题反馈](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/issues)
