@@ -2,7 +2,14 @@
 
 用于 ICPC 赛后揭榜和颁奖的中文桌面工具。导入已完赛的比赛数据，就能在投屏上逐步揭晓封榜后的提交、重排榜单并展示奖项。
 
-[下载最新版](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/latest) · [快速上手](#快速上手) · [从源码构建](#从源码构建)
+## 选择版本
+
+| 版本 | 使用场景 | 入口 |
+| --- | --- | --- |
+| **v2.0.0** | 网页直播、HTML 揭榜、桌面颁奖 | [正式发行与下载](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.0) · [使用说明](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/tree/codex/resolver-v2.0.0#readme) · [项目结构](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/codex/resolver-v2.0.0/docs/README.md) |
+| **v1.0.4** | 桌面滚榜、投屏与颁奖 | [正式发行与下载](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v1.0.4) · [快速上手](#快速上手) · [从源码构建](#从源码构建) |
+
+本分支 `main` 维护 v1 系列桌面版。下文的启动步骤、构建命令和目录均对应桌面版。
 
 ## 主要功能
 
