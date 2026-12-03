@@ -124,10 +124,13 @@ def build(upstream, workspace, app):
                 "org.icpc.tools.resolver.zh.Launcher", dependencies)
     shutil.copy2(engine / "LICENSE", app / "LICENSE")
     shutil.copy2(ROOT / "README.md", app / "README.md")
-    shutil.copytree(ROOT / "samples", app / "samples")
-    shutil.copytree(ROOT / "live-board", app / "live-board", ignore=shutil.ignore_patterns("test"))
-    shutil.copytree(ROOT / "docs", app / "docs")
-    for script in (ROOT / "scripts").iterdir():
+    ignored = shutil.ignore_patterns(".DS_Store", "__pycache__", "*.pyc")
+    shutil.copytree(ROOT / "samples", app / "samples", ignore=ignored)
+    shutil.copytree(ROOT / "live-board", app / "live-board",
+                    ignore=shutil.ignore_patterns("test", ".DS_Store", "__pycache__", "*.pyc"))
+    shutil.copytree(ROOT / "docs", app / "docs", ignore=ignored)
+    for script_name in ("Start-Live-Board.bat", "Start-Live-Board.command", "Start-Resolver.bat", "启动滚榜.command"):
+        script = ROOT / "scripts" / script_name
         destination = app / script.name
         if script.suffix == ".bat":
             destination.write_bytes(script.read_text(encoding="ascii").replace("\n", "\r\n").encode("ascii"))
@@ -167,7 +170,7 @@ def windows_archive(workspace, portable):
     package = workspace / "ICPC-Resolver-Windows-x64"
     shutil.copytree(portable, package)
     (package / "启动滚榜.command").unlink()
-    (package / "启动滚榜.bat").unlink()
+    (package / "Start-Live-Board.command").unlink()
     for jar in (package / "lib").glob("swt-*"):
         if jar.name != "swt-win32-win32-x86_64.jar":
             jar.unlink()
@@ -184,12 +187,12 @@ def windows_archive(workspace, portable):
     return Path(shutil.make_archive(str(workspace / zip_name), "zip", workspace, package.name))
 
 
-def source_archive(workspace, tag):
+def source_archive(workspace, tag, revision=None):
     name = f"ICPC-Resolver-ZH-{tag}"
     staging = workspace / "source"
     staging.mkdir()
     archive = workspace / "source.tar"
-    run("git", "archive", "--format=tar", f"--prefix={name}/", "-o", archive, f"refs/tags/{tag}")
+    run("git", "archive", "--format=tar", f"--prefix={name}/", "-o", archive, revision or f"refs/tags/{tag}")
     run("tar", "-xf", archive, "-C", staging)
     # Repack with Python ZIP metadata to keep Chinese filenames readable in macOS unzip.
     return Path(shutil.make_archive(str(workspace / f"{name}-source"), "zip", staging, name))
@@ -237,6 +240,7 @@ def main():
         if options.mac_app:
             app = dist / "ICPC 滚榜.app"
             install_directory(workspace / app.name, app)
+            shutil.copy2(portable / "Start-Live-Board.command", dist / "Start-Live-Board.command")
         if options.unpacked:
             install_directory(portable, dist / portable.name)
         else:

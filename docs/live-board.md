@@ -15,11 +15,11 @@
 
 ## 启动与集成
 
-需要 Node.js 22+。在仓库根目录启动服务，端口默认 `4173`，可通过 `--port` 调整。
+需要 Node.js 22+。运行包内可用 `Start-Live-Board.bat`（Windows）或 `Start-Live-Board.command`（macOS/Linux）启动并打开浏览器。在仓库根目录也可使用下列命令。端口默认 `4173`，可通过 `--port` 调整。
 
 ```sh
 # 启动导播台，内置演练每 5 秒产生一次提交或判决变化
-node live-board/server.mjs
+node live-board/server.mjs --open
 
 # 牛客公开赛时榜单，ID 可替换为该场牛客比赛链接
 node live-board/server.mjs --nowcoder 134527 --interval 30
@@ -62,15 +62,27 @@ node live-board/server.mjs --feed-file './samples/event-feed.ndjson' --interval 
 
 切换时页面配色即时更新，开关滑块与轨道使用 160 毫秒过渡。浏览器启用减少动态效果时，开关直接切换。OBS 净画面隐藏主题与全屏按钮，普通净画面链接继承浏览器主题。导播台复制的 OBS 地址附带 `theme=light` 或 `theme=dark`，独立 OBS 浏览器也能按地址使用指定主题。
 
+### 投屏窗口与比赛进度
+
+- 在 `/screen/hud` 拖动窗口标题栏即可移动面板。窗口限制在顶部工具栏下方的可视区域内，调整浏览器尺寸或切换全屏时会自动修正位置。点击窗口或将键盘焦点移入窗口会将其置顶，面板内容可各自滚动。
+- 按 `1`、`2`、`3`，或点击顶部对应按钮，可以开关过题统计、提交队列、实时榜单。再次打开时恢复窗口位置并将焦点移入窗口。布局和开关状态保存在当前页面，刷新后恢复默认布局。OBS 净画面隐藏窗口按钮，仍可在交互模式使用快捷键。
+- 顶部「比赛进度」用比赛开始和结束时间计算已用时占比，随倒计时更新。开赛前显示 0%，结束后显示 100%，封榜期间继续计时。未取得比赛时间时显示等待状态。赛后揭榜页显示其自身的播放进度。
+
 ### 数据源与显示口径
 
-牛客在赛中可能返回尚未生效的赛时过滤标记。每一页都须确认比赛未结束、响应原因为 `NOT_ENDED`、赛后榜单和补题追加均未开放，才可接受这种响应。上游返回零页时，直播台仍可显示题目、比赛状态和倒计时。
+牛客普通赛在赛中可能返回尚未生效的赛时过滤标记。每一页都须确认比赛未结束、响应原因为 `NOT_ENDED`、赛后榜单和补题追加均未开放，才可接受这种响应。上游返回零页时，直播台仍可显示题目、比赛状态和倒计时。
+
+牛客重现赛返回 `REPLAY_CONTEST`，赛时过滤标记可能为未应用。适配器在确认赛后榜单和补题追加均关闭后接受该响应，并继续检查比赛 ID、赛制、分页和题目的一致性。普通完赛仍请求 `onlyContestRank=true`。
+
+开赛前，牛客可能以 HTTP 200 返回业务码 `1` 和「比赛尚未开始」。导播台显示「等待开赛」，从比赛页读取标题和开赛时间，并继续探测。开赛前后一分钟内约每 10 秒检查一次，已知开赛时刻会安排一次检查。首份完整榜单验证通过后即可开播。在播比赛与候选连接分别更新。
 
 | 数据源 | 三个区域的数据 | 更新与故障处理 |
 | --- | --- | --- |
-| 牛客 | 使用 `onlyContestRank=true` 并验证赛时过滤或赛中状态。按 UID 与题目 ID 读取公开的 `accepted`、`failedCount`、`waitingJudgeCount` 和 `firstBlood`。总过题按队伍与题目去重，计榜提交是这些可见计数之和，队列按队伍和题目显示待判汇总。封榜可见性由牛客公开榜提供。 | 默认每 30 秒轮询。并行读取后续页，校验比赛、时间、赛制、题目、页数、队伍 ID 及正式排名后才发布。错误时保留上次完整画面并退避。完整性检查可发现缺页、重复队伍和一部分分页期间的榜单变更。 |
-| ICPC Event Feed | 用真实 `submission.id` 构建倒序最近 40 条队列。`judgements` 经 `judgement-types` 区分通过、计罚错误和免罚判决。总提交包含收到的赛时公开提交，题格罚时计首次通过前的计罚尝试。更正、删除或重判会重新计算快照。 | 文件默认两秒检查一次，半写入或解析出错时保留上次画面。HTTP 逐行读取，短时间内收到的记录合成一帧。断线后按 `since_token` 续读，来源拒绝令牌时重新同步。45 秒无数据或心跳会重连。 |
+| 牛客 | 计榜数据继续使用 `onlyContestRank=true`。逐条队列使用比赛页的公开提交列表，按实际提交时间保留最近 30 条。若该场限制查看提交或列表读取失败，显示榜单提供的待评测汇总。封榜期间遮蔽封榜时点及以后的逐条判决。 | 默认每 30 秒轮询。并行读取后续榜单页，校验比赛、时间、赛制、题目、页数、队伍 ID 及正式排名。榜单错误时保留上次完整画面并退避。 |
+| ICPC Event Feed | 用真实 `submission.id` 构建倒序最近 30 条队列。`judgements` 经 `judgement-types` 区分通过、计罚错误和免罚判决。总提交包含收到的赛时公开提交，题格罚时计首次通过前的计罚尝试。更正、删除或重判会重新计算快照。 | 文件默认两秒检查一次，半写入或解析出错时保留上次画面。HTTP 逐行读取，短时间内收到的记录合成一帧。断线后按 `since_token` 续读，来源拒绝令牌时重新同步。45 秒无数据或心跳会重连。 |
 | 演练 | 内置 14 支虚构队伍和 8 道题，队列和榜单共用 Event Feed 计算。 | 随时间追加提交与判决，可离线使用。重启回到演练初始状态。 |
+
+逐条队列按提交时间倒序显示，最新提交在顶部。判决和重判按提交 ID 更新原有行。新提交把较早记录向下推，超过 30 条时只从末尾淘汰超出的最早记录。窗口上限仅用于展示，计分和统计仍按各数据源原有口径计算。
 
 Event Feed 的封榜起点取赛事状态或比赛元数据给出的较早冻结时刻。此时起提交的判决只体现为待判或待揭，过题统计、名次与队列共用这条规则。收到已生效的 `state.thawed` 后恢复公开判决。`ended`、`finalized` 和 `end_of_updates` 分别表示比赛、正式结果或数据流状态，公开解冻由独立字段驱动。内置封榜样例以待揭状态结束。HTTP 输入面向公开或经赛方提前过滤后的流。
 
@@ -89,7 +101,7 @@ Event Feed 的封榜起点取赛事状态或比赛元数据给出的较早冻结
 - `GET /api/snapshot` 返回 `{ version: 1, revision, health, updatedAt, data }`。`health` 为 `connecting`、`ready` 或 `stale`，`updatedAt` 为最近成功同步的 Unix 毫秒时间。首次成功前 `data` 为 `null`。`GET /api/stream` 在连接时和更新时发送相同结构的 SSE 事件。
 - `data` 包含 `contest`、`source`、`problems`、`rows`、`totals` 和 `queue`。`contest` 有 `id`、`title`、`startedAt`、`endedAt` 与 `phase`。`problems` 和 `rows` 使用稳定字符串 ID，`cells[].problemId` 对应 `problems[].id`。题格缺省表示未尝试。`rank` 是当前设置下的展示名次，打星计名次关闭时打星队伍的 `rank` 为 `null`。`minute` 和 `penaltyMinutes` 的单位是分钟。
 - `queue.mode` 为 `submissions` 或 `summary`。前者使用真实 `id`、`teamId`、`team`、`problem`、`status`、`verdict` 和 `minute`，后者使用 `teamId`、`team`、`problem`、`status` 和 `count`。`totals.solves` 计队伍与题目组合，`totals.attempts` 和 `totals.pending` 的计数范围见数据源约定。
-- `GET /api/control` 和 `GET /api/control/stream` 提供候选连接和在播连接的状态及统计。同源 `POST /api/control/*` 路由处理连接、开播、显示实名和打星计名次。后者使用 `POST /api/control/ranking`，请求体为 `{ id, enabled }`。开播与显示设置使用连接 ID，过时的操作请求会收到错误。
+- `GET /api/control` 和 `GET /api/control/stream` 提供候选连接和在播连接的状态及统计。候选连接的 `health` 为 `waiting` 时，`contest` 是用于赛前显示的比赛信息。首份完整榜单验证通过后进入 `ready`。同源 `POST /api/control/*` 路由处理连接、开播、显示实名和打星计名次。后者使用 `POST /api/control/ranking`，请求体为 `{ id, enabled }`。开播与显示设置使用连接 ID，过时的操作请求会收到错误。
 
 ### 多模型协作接入点
 

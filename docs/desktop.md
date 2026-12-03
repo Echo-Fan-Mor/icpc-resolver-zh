@@ -1,6 +1,6 @@
 # 桌面滚榜与颁奖
 
-[返回文档索引](README.md) · [下载 v2.0.0](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.0)
+[返回文档索引](README.md) · [下载 v2.0.1](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.1)
 
 ## 快速上手
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Windows x64 离线包（`*-windows-x64.zip`） | 双击 `Start-Resolver.bat` | 内置 Temurin Java 和 Noto Sans CJK SC 中文字体 |
 | macOS Apple 芯片包（`*-macos-arm64.zip`） | 解压后打开 `ICPC 滚榜.app` | Apple 芯片，内置 Java |
-| 通用便携包（`*-portable.zip`） | Windows 双击 `Start-Resolver.bat`。macOS 或桌面 Linux 运行 `./启动滚榜.command` | Java 17 或更高版本 |
+| 通用便携包（`*-portable.zip`） | Windows 双击 `Start-Resolver.bat`。macOS 或桌面 Linux 运行 `./启动滚榜.command` | Java 17+。桌面投屏支持 Windows x64、Intel 与 Apple 芯片 macOS、Linux x64（GTK）。 |
 
 1. 点 **载入示例**，使用内置的中文演练赛。正式使用时，点 **选择…** 打开已完赛的 Event Feed（`.ndjson`、`.json`、`.xml`）或已解压的 Contest Package 目录。
 2. 点 **检查数据**，确认比赛已结束且所有提交已判完。
