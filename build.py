@@ -123,7 +123,7 @@ def build(upstream, workspace, app):
     compile_jar(workspace / "launcher", ROOT / "src", app / "launcher.jar",
                 "org.icpc.tools.resolver.zh.Launcher", dependencies)
     shutil.copy2(engine / "LICENSE", app / "LICENSE")
-    shutil.copy2(ROOT / "README.md", app / "README.md")
+    shutil.copy2(ROOT / "README.runtime.md", app / "README.md")
     shutil.copytree(ROOT / "samples", app / "samples")
     for script in (ROOT / "scripts").iterdir():
         destination = app / script.name
@@ -182,12 +182,12 @@ def windows_archive(workspace, portable):
     return Path(shutil.make_archive(str(workspace / zip_name), "zip", workspace, package.name))
 
 
-def source_archive(workspace, tag):
+def source_archive(workspace, tag, revision):
     name = f"ICPC-Resolver-ZH-{tag}"
     staging = workspace / "source"
     staging.mkdir()
     archive = workspace / "source.tar"
-    run("git", "archive", "--format=tar", f"--prefix={name}/", "-o", archive, f"refs/tags/{tag}")
+    run("git", "archive", "--format=tar", f"--prefix={name}/", "-o", archive, revision)
     run("tar", "-xf", archive, "-C", staging)
     # Repack with Python ZIP metadata to keep Chinese filenames readable in macOS unzip.
     return Path(shutil.make_archive(str(workspace / f"{name}-source"), "zip", staging, name))
@@ -201,13 +201,26 @@ def main():
     parser.add_argument("--windows", action="store_true", help="打包 Windows x64 离线 ZIP，可在 macOS 上构建")
     parser.add_argument("--source-archive", metavar="TAG", help="同时打包 Git 标签对应的完整源码 ZIP")
     options = parser.parse_args()
-    if options.source_archive and not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", options.source_archive):
-        parser.error("--source-archive 需要形如 v1.0.1 的 Git 标签")
+    revision = None
+    if options.source_archive:
+        if not re.fullmatch(r"v1\.[0-9]+\.[0-9]+", options.source_archive):
+            parser.error("--source-archive 需要形如 v1.0.4 的 Git 标签")
+        if not (ROOT / ".git").exists():
+            parser.error("同时打包源码需要 Git 工作树。")
+        status = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=normal"], cwd=ROOT)
+        if status:
+            parser.error("同时打包源码需要干净的 Git 工作树。请先提交变更。")
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        tag_revision = subprocess.check_output(
+            ["git", "rev-parse", "--verify", f"refs/tags/{options.source_archive}^{{commit}}"], cwd=ROOT, text=True
+        ).strip()
+        if revision != tag_revision:
+            parser.error("请先检出 --source-archive 指定的标签，再构建运行包和源码包。")
     dist = options.output_dir.resolve()
     dist.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".build-", dir=dist) as temp:
         workspace = Path(temp).resolve()
-        source = source_archive(workspace, options.source_archive) if options.source_archive else None
+        source = source_archive(workspace, options.source_archive, revision) if options.source_archive else None
         portable = workspace / "ICPC-Resolver-ZH"
         build(options.upstream.resolve(), workspace, portable)
         if options.mac_app:
