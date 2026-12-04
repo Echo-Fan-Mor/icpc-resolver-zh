@@ -7,8 +7,9 @@ import platform
 import re
 import shutil
 import tempfile
+from zipfile import ZipFile
 
-from build import ROOT, VERSION, run, sha256, source_archive
+from build import RELEASE_SOURCE, ROOT, RUNTIME_README, VERSION, clean_revision, run, sha256, source_archive
 
 
 def main():
@@ -23,6 +24,24 @@ def main():
         parser.error("合集包含 macOS arm64 应用包，请在 Apple 芯片 Mac 构建和打包")
 
     build = options.build_dir.resolve()
+    revision = clean_revision()
+    source_marker = build / RELEASE_SOURCE
+    if not source_marker.is_file() or source_marker.read_text(encoding="ascii").strip() != revision:
+        parser.error("运行包与当前源码提交不一致。请以 --for-release 重新构建到空目录。")
+
+    portable_zip = build / f"ICPC-Resolver-ZH-{VERSION}.zip"
+    windows_zip = build / f"ICPC-Resolver-ZH-{VERSION}-windows-x64.zip"
+    app = "ICPC 滚榜.app"
+    expected_readme = RUNTIME_README.read_bytes()
+    for path, readme in ((portable_zip, "ICPC-Resolver-ZH/README.md"),
+                         (windows_zip, "ICPC-Resolver-Windows-x64/README.md")):
+        with ZipFile(path) as archive:
+            if readme not in archive.namelist() or archive.read(readme) != expected_readme:
+                parser.error(f"{path.name} 的 README 与当前运行包说明不一致。")
+    app_readme = build / app / "Contents" / "app" / "README.md"
+    if not app_readme.is_file() or app_readme.read_bytes() != expected_readme:
+        parser.error(f"{app} 的 README 与当前运行包说明不一致。")
+
     output = options.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     base = f"ICPC-Resolver-ZH-{options.version}"
@@ -30,13 +49,12 @@ def main():
         temporary = Path(folder)
         assets = temporary / "assets"
         assets.mkdir()
-        shutil.copy2(build / f"ICPC-Resolver-ZH-{VERSION}.zip", assets / f"{base}-portable.zip")
-        shutil.copy2(build / f"ICPC-Resolver-ZH-{VERSION}-windows-x64.zip", assets / f"{base}-windows-x64.zip")
+        shutil.copy2(portable_zip, assets / f"{base}-portable.zip")
+        shutil.copy2(windows_zip, assets / f"{base}-windows-x64.zip")
         shutil.copy2(ROOT / "samples" / "school-logos-white.zip", assets)
 
         mac = temporary / "macos"
         mac.mkdir()
-        app = "ICPC 滚榜.app"
         run("ditto", build / app, mac / app)
         shutil.copy2(build / "Start-Live-Board.command", mac)
         (mac / "README.md").write_text(
@@ -47,7 +65,7 @@ def main():
         )
         run("ditto", "-c", "-k", "--sequesterRsrc", mac, assets / f"{base}-macos-arm64.zip")
 
-        source = source_archive(temporary, options.version, "HEAD")
+        source = source_archive(temporary, options.version, revision)
         source.replace(assets / source.name)
 
         (assets / "SHA256SUMS.txt").write_text(

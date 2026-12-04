@@ -23,6 +23,12 @@ git switch -c codex/fix/example origin/codex/maint/v2
 2. 推送工作分支，向对应维护线开 Pull Request。说明变更范围和验证结果。v2 可运行 `node --test live-board/test/*.test.mjs`。涉及引擎时，按[构建说明](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/codex/maint/v2/docs/README.md#构建与测试)运行集成测试。v1 改动按[桌面版说明](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/main/README.md#桌面版-v1)验证相关功能。
 3. 审核改动并等适用检查通过后，使用 **Squash and merge**。合并标题遵循同一提交格式。合并后删除工作分支，再用 `git fetch --prune origin` 更新远程跟踪引用，并在对应本地维护分支上运行 `git pull --ff-only`。
 
+## 更新说明与打包
+
+- 在目标分支的工作树编辑根 `README.md`。`main` 的首页链接两条产品线，本地构建说明对应 v1。`codex/maint/v2` 的 README 说明 v2 的源码和用法。下载链接指向已发布标签，开发命令使用对应维护分支。
+- 更新运行包说明时编辑该分支的 `README.runtime.md`。构建时它会成为运行包内的 `README.md`。源码 ZIP 使用同一提交的仓库根 README。变更功能、启动命令或包内结构时，同步核对两份说明及其链接。
+- PR 检查会打开生成的运行包，验证 README 来源。`--source-archive` 要求预先检出目标标签并保持工作树干净。v2 发行打包使用 `--for-release` 和空的输出目录，组包脚本会核对源码提交及三种运行包内的说明。
+
 ## 发布
 
 从 `codex/maint/v2` 开发版创建临时发版分支，把发行说明放入 `docs/releases/v2.x.y.md`，向维护分支提交 PR。审核通过后，将 Squash merge 的提交标题设为 `chore(release): v2.x.y`。合并推送触发跨平台打包和测试，通过后由 GitHub Actions 创建同名标签和 GitHub Release。

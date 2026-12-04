@@ -36,7 +36,7 @@
 | `python3 build.py` | 通用便携 ZIP |
 | `python3 build.py --windows` | 通用便携 ZIP 和 Windows x64 离线 ZIP |
 | `python3 build.py --mac-app` | 通用便携 ZIP、macOS 应用包和同目录的 `Start-Live-Board.command`，须在 macOS 构建 |
-| `python3 build.py --source-archive v2.0.2` | 通用便携 ZIP 和指定 Git 标签的源码 ZIP |
+| `python3 build.py --source-archive <标签>` | 同一提交的便携 ZIP 和源码 ZIP。先检出指定标签并保持工作树干净。 |
 
 `--output-dir` 可选择其他产物目录。Windows 离线包首次构建会下载并校验 Java 和字体，缓存于 `build/windows-deps/`。[Temurin 25.0.5.1+2](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5.1%2B2) · [Noto Sans CJK SC 2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)
 
@@ -59,12 +59,12 @@ $env:ICPC_TEST_RESOLVER_HOME = "dist/ICPC-Resolver-ZH"
 node --test live-board/test/reveal.test.mjs live-board/test/sources.test.mjs
 ```
 
-在 Apple 芯片 Mac 上，使用待发行提交的干净工作树生成各平台发行附件。
+在 Apple 芯片 Mac 上，使用待发行提交的干净工作树和空的构建目录生成各平台发行附件。运行包内的 `README.md` 来自 `README.runtime.md`，源码 ZIP 保留所选提交的根 `README.md`。
 
 ```sh
-python3 build.py --windows --mac-app --output-dir build/release
-python3 package_release.py v2.0.2 build/release dist/v2.0.2
-(cd dist/v2.0.2 && shasum -a 256 -c SHA256SUMS.txt)
+python3 build.py --windows --mac-app --for-release --output-dir build/release
+python3 package_release.py v2-snapshot build/release dist/v2-snapshot
+(cd dist/v2-snapshot && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
 面向 `codex/maint/v2` 的 Pull Request 和该分支的推送都会触发构建和测试。正式发布时，用 `chore(release): v2.x.y` 作为 Squash merge 的提交标题，并提交对应的 `docs/releases/v2.x.y.md`。合并后，工作流会在 macOS、Windows 和 Linux 验收全部成功时创建对应的 GitHub Release。详见[维护流程](../CONTRIBUTING.md#发布)。
