@@ -21,6 +21,18 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Verify v2 README entry points
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('README.md').read_bytes()
+          runtime = Path('README.runtime.md').read_bytes()
+          assert b'git clone --branch codex/maint/v2 ' in source
+          assert b'node live-board/server.mjs --open' in source
+          assert b'Start-Live-Board.bat' in runtime and b'Start-Live-Board.command' in runtime
+          assert b'git clone' not in runtime and source != runtime
+          PY
       - id: version
         name: Select package version
         shell: bash
