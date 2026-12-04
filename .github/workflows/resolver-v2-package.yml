@@ -2,7 +2,9 @@ name: Resolver v2 build and release
 
 on:
   push:
-    branches: [codex/resolver-v2.0.0]
+    branches: [codex/maint/v2]
+  pull_request:
+    branches: [codex/maint/v2]
 
 permissions:
   contents: read
@@ -26,7 +28,8 @@ jobs:
           subject=$(git log -1 --format=%s)
           version=v2-snapshot
           publish=false
-          if [[ "$subject" =~ ^发布\ (v2\.[0-9]+\.[0-9]+)$ ]]; then
+          release_subject='^chore\(release\): (v2\.[0-9]+\.[0-9]+)$'
+          if [[ "$GITHUB_EVENT_NAME" == push && "$subject" =~ $release_subject ]]; then
             version=${BASH_REMATCH[1]}
             test -s "docs/releases/$version.md"
             publish=true
