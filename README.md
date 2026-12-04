@@ -37,7 +37,7 @@ cd icpc-resolver-zh
 node live-board/server.mjs --open
 ```
 
-[完整使用手册](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/README.md) · [项目结构与构建测试](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/docs/README.md) · [离线演练样例](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/samples/README.md) · [v2 维护分支](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/tree/codex/resolver-v2.0.0)
+[完整使用手册](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/README.md) · [项目结构与构建测试](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/docs/README.md) · [离线演练样例](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/samples/README.md) · [v2 维护分支](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/tree/codex/maint/v2) · [参与维护](CONTRIBUTING.md)
 
 [源码 ZIP](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/SHA256SUMS.txt) · [三校白底校徽](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/school-logos-white.zip)
 
