@@ -1,104 +1,165 @@
-export function enableHudWindows(workspace) {
-  const byShortcut = new Map();
-  const stack = [];
-  let drag;
+const DRAG_THRESHOLD = 8;
+const interactive = 'button, a, input, select, textarea, [contenteditable]';
 
-  function updateStack() {
-    const front = stack.findLast(window => !window.panel.hidden);
-    stack.forEach((window, index) => {
-      window.panel.style.zIndex = index + 1;
-      window.panel.toggleAttribute('data-front', window === front);
+export function enableHudWindows(workspace) {
+  const previewSlots = [...workspace.querySelectorAll('.dock-slot')];
+  const entries = [...document.querySelectorAll('.window-controls button')].map(button => {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    const title = document.getElementById(panel.getAttribute('aria-labelledby')).textContent;
+    return { panel, title, button, handle: panel.querySelector('[data-window-title]'),
+      focusButton: panel.querySelector('.window-focus'), shown: !panel.hidden };
+  });
+
+  let active = entries.find(entry => entry.panel.dataset.slot === 'main');
+  let focused;
+  let returnFocus;
+  let drag;
+  let preview;
+
+  function render() {
+    workspace.toggleAttribute('data-focused', Boolean(focused));
+    for (const entry of entries) {
+      const isFocused = entry === focused;
+      const visible = focused ? isFocused : entry.shown;
+      entry.panel.hidden = !visible;
+      entry.panel.toggleAttribute('data-active', visible && entry === (focused ?? active));
+      entry.button.setAttribute('aria-expanded', String(visible));
+      entry.focusButton.setAttribute('aria-pressed', String(isFocused));
+      entry.focusButton.setAttribute('aria-label', isFocused ? '退出聚焦' : `聚焦${entry.title}`);
+      entry.focusButton.textContent = isFocused ? '退出聚焦' : '聚焦';
+      entry.handle.title = focused ? '' : '拖动标题栏可切换固定槽位';
+    }
+  }
+
+  function setActive(entry) {
+    if (focused || active === entry) return;
+    active = entry;
+    render();
+  }
+
+  function slotAt(x, y) {
+    return previewSlots.find(slot => {
+      const box = slot.getBoundingClientRect();
+      return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
     });
   }
 
-  function raise(window) {
-    if (stack.at(-1) === window) return;
-    stack.splice(stack.indexOf(window), 1);
-    stack.push(window);
-    updateStack();
+  function occupant(slot) {
+    return entries.find(entry => entry.panel.dataset.slot === slot.dataset.slot);
   }
 
-  function place(window, x, y) {
-    const area = workspace.getBoundingClientRect();
-    const bounds = window.panel.getBoundingClientRect();
-    const left = bounds.left - window.x;
-    const top = bounds.top - window.y;
-    const nextX = Math.max(area.left - left, Math.min(x, area.right - left - bounds.width));
-    const nextY = Math.max(area.top - top, Math.min(y, area.bottom - top - bounds.height));
-    if (nextX === window.x && nextY === window.y) return;
-    window.x = nextX;
-    window.y = nextY;
-    window.panel.style.translate = `${nextX}px ${nextY}px`;
+  function showPreview(slot) {
+    if (slot === preview) return;
+    preview?.removeAttribute('data-target');
+    preview = slot;
+    if (!preview) return;
+    const other = occupant(preview);
+    preview.firstElementChild.textContent = other === drag.entry ? '原槽位'
+      : other.shown ? `松开与${other.title}交换` : '松开停靠';
+    preview.setAttribute('data-target', '');
   }
 
-  function stopDrag(pointerId) {
-    if (!drag || drag.pointerId !== pointerId) return;
-    const { window } = drag;
+  function cancelDrag() {
+    if (!drag) return;
+    const { entry, pointerId } = drag;
     drag = undefined;
-    window.panel.removeAttribute('data-dragging');
-    if (window.handle.hasPointerCapture(pointerId)) window.handle.releasePointerCapture(pointerId);
+    showPreview(undefined);
+    workspace.removeAttribute('data-docking');
+    entry.panel.removeAttribute('data-drag-source');
+    if (entry.handle.hasPointerCapture(pointerId)) entry.handle.releasePointerCapture(pointerId);
   }
 
-  function toggle(window) {
-    const { panel, button } = window;
-    const open = panel.hidden;
-    const hadFocus = panel.contains(document.activeElement);
-    if (drag?.window === window) stopDrag(drag.pointerId);
-    panel.hidden = !open;
-    button.setAttribute('aria-expanded', String(open));
-    if (open) {
-      place(window, window.x, window.y);
-      raise(window);
-      panel.focus({ preventScroll: true });
-    } else if (hadFocus) {
-      const target = button.getClientRects().length ? button : stack.findLast(item => !item.panel.hidden)?.panel;
+  function focusWindow(entry) {
+    if (entry === focused) return;
+    cancelDrag();
+    if (entry && !focused) returnFocus = document.activeElement;
+    focused = entry;
+    render();
+    if (focused) {
+      if (!focused.panel.contains(document.activeElement)) focused.panel.focus({ preventScroll: true });
+    } else {
+      const target = returnFocus !== document.body && returnFocus?.getClientRects().length ? returnFocus : active?.panel;
+      target?.focus({ preventScroll: true });
+      returnFocus = undefined;
+    }
+  }
+
+  function selectWindow(entry) {
+    if (focused) {
+      focusWindow(entry);
+      return;
+    }
+    cancelDrag();
+    const hadFocus = entry.panel.contains(document.activeElement);
+    entry.shown = !entry.shown;
+    if (entry.shown) active = entry;
+    else if (active === entry) active = entries.find(item => item.shown);
+    render();
+    if (entry.shown) entry.panel.focus({ preventScroll: true });
+    else if (hadFocus) {
+      const target = entry.button.getClientRects().length ? entry.button : active?.panel;
       target?.focus({ preventScroll: true });
     }
-    updateStack();
   }
 
-  for (const button of document.querySelectorAll('.window-controls button')) {
-    const panel = document.getElementById(button.getAttribute('aria-controls'));
-    const handle = panel.querySelector('[data-window-title]');
-    const window = { panel, handle, button, x: 0, y: 0 };
-    byShortcut.set(button.getAttribute('aria-keyshortcuts'), window);
-    stack.push(window);
+  for (const entry of entries) {
+    entry.button.addEventListener('click', () => selectWindow(entry));
+    entry.focusButton.addEventListener('click', () => focusWindow(focused === entry ? undefined : entry));
+    entry.panel.addEventListener('focusin', () => setActive(entry));
+    entry.panel.addEventListener('pointerdown', () => setActive(entry));
+    entry.handle.addEventListener('pointerdown', event => {
+      if (focused || drag || !event.isPrimary || event.button !== 0 || event.target.closest(interactive)) return;
+      drag = { entry, pointerId: event.pointerId, x: event.clientX, y: event.clientY, started: false };
+      entry.handle.setPointerCapture(event.pointerId);
+    });
+    entry.handle.addEventListener('lostpointercapture', event => {
+      if (drag?.entry === entry && drag.pointerId === event.pointerId && event.target === entry.handle) cancelDrag();
+    });
+  }
 
-    button.addEventListener('click', () => toggle(window));
-    panel.addEventListener('focusin', () => raise(window));
-    panel.addEventListener('pointerdown', () => raise(window));
-    handle.addEventListener('pointerdown', event => {
-      if (drag || !event.isPrimary || event.button !== 0 || event.target.closest('button, a, input, select, textarea')) return;
-      event.preventDefault();
-      panel.focus({ preventScroll: true });
-      drag = { window, pointerId: event.pointerId, x: window.x, y: window.y, startX: event.clientX, startY: event.clientY };
-      panel.setAttribute('data-dragging', '');
-      handle.setPointerCapture(event.pointerId);
-    });
-    handle.addEventListener('pointermove', event => {
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      place(window, drag.x + event.clientX - drag.startX, drag.y + event.clientY - drag.startY);
-    });
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      handle.addEventListener(name, event => stopDrag(event.pointerId));
+  document.addEventListener('pointermove', event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.started) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_THRESHOLD) return;
+      drag.started = true;
+      drag.entry.panel.setAttribute('data-drag-source', '');
+      workspace.setAttribute('data-docking', '');
     }
-  }
-  updateStack();
+    showPreview(slotAt(event.clientX, event.clientY));
+  });
+
+  document.addEventListener('pointerup', event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const entry = drag.entry;
+    const slot = drag.started ? slotAt(event.clientX, event.clientY) : undefined;
+    const other = slot && occupant(slot);
+    cancelDrag();
+    if (!other || other === entry) return;
+    other.panel.dataset.slot = entry.panel.dataset.slot;
+    entry.panel.dataset.slot = slot.dataset.slot;
+    entry.panel.focus({ preventScroll: true });
+  });
+
+  document.addEventListener('pointercancel', event => {
+    if (drag?.pointerId === event.pointerId) cancelDrag();
+  });
+  window.addEventListener('blur', cancelDrag);
+  new ResizeObserver(cancelDrag).observe(workspace);
 
   document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return;
-    const window = byShortcut.get(event.key);
-    if (!window) return;
+    if (event.key === 'Escape' && drag) cancelDrag();
+    else if (event.key === 'Escape' && focused) focusWindow(undefined);
+    else if (event.key.toLowerCase() === 'f' && (focused || active)) focusWindow(focused ? undefined : active);
+    else {
+      const entry = entries.find(item => item.button.getAttribute('aria-keyshortcuts') === event.key);
+      if (!entry) return;
+      selectWindow(entry);
+    }
     event.preventDefault();
-    toggle(window);
   });
 
-  const observer = new ResizeObserver(() => {
-    for (const window of stack) {
-      if (!window.panel.hidden) place(window, window.x, window.y);
-    }
-  });
-  observer.observe(workspace);
+  render();
 }

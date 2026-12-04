@@ -18,7 +18,7 @@
 | 网页服务 | [`live-board/server.mjs`](../live-board/server.mjs) 启动 HTTP 和 SSE。[控制状态](../live-board/control.mjs) 管理候选比赛与在播画面。 |
 | 直播数据 | [`sources.mjs`](../live-board/sources.mjs) 读文件、HTTP 流和演练数据。[牛客适配](../live-board/nowcoder.mjs) 读取公开赛时榜，[Event Feed 处理](../live-board/feed.mjs) 管理事件、计分与封榜。 |
 | 网页揭榜 | [`reveal.mjs`](../live-board/reveal.mjs) 管理播放计划和进度。[本机比赛工具](../live-board/operator.mjs) 处理文件、奖项和数据任务。[资源索引](../live-board/media.mjs) 提供校徽与颁奖照片。 |
-| 浏览器界面 | [`live-board/public/`](../live-board/public/) 包含导播页、直播与揭榜投屏、主题样式。[浮动窗口模块](../live-board/public/hud-windows.js) 管理直播窗口。直播地址为 `/screen/hud`，揭榜地址为 `/screen/resolve`。 |
+| 浏览器界面 | [`live-board/public/`](../live-board/public/) 包含导播页、直播与揭榜投屏、主题样式。[窗口布局模块](../live-board/public/hud-windows.js) 管理固定槽位、显隐和聚焦。直播地址为 `/screen/hud`，揭榜地址为 `/screen/resolve`。 |
 | Java 与原引擎 | [`src/org/icpc/tools/resolver/zh/`](../src/org/icpc/tools/resolver/zh/) 包含桌面启动器 `Launcher`、完赛检查 `EngineCheck`、网页桥接 `WebResolver` 和奖项工具 `WebAwards`。 |
 | 上游适配 | [`patches/`](../patches/) 保存按固定顺序应用的上游补丁，[`translations/`](../translations/) 保存中文资源。 |
 | 构建与发布 | [`build.py`](../build.py) 编译固定版本的上游引擎，[启动脚本](../scripts/) 随运行包分发。[发行打包脚本](../package_release.py) 生成版本附件和校验清单，[GitHub 构建工作流](../.github/workflows/resolver-v2-package.yml) 执行跨平台验收。 |

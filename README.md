@@ -4,6 +4,8 @@
 
 [下载 v2.0.1](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.1) · [版本说明](docs/releases/v2.0.1.md) · [快速上手](#快速上手) · [赛中直播](#赛中直播) · [赛后揭榜](#赛后揭榜) · [常见问题](#常见问题)
 
+下载区提供 v2.0.1 发行包。单窗口聚焦和固定槽位吸附可从当前维护分支体验。 [从维护分支启动](#从源码构建)
+
 ## 快速上手
 
 安装 **Node.js 22+**，用 `node --version` 确认安装成功，再完整解压运行包。直播使用 Node.js 和浏览器。使用通用便携包或源码运行网页揭榜时，还需要 **Java 17+**。Windows x64 和 macOS Apple 芯片包已内置 Java。
@@ -50,7 +52,7 @@ node live-board/server.mjs --feed-file samples/event-feed.ndjson --open
 | [直播画面](http://127.0.0.1:4173/screen/hud) | 实时榜单、过题统计、提交队列和比赛进度 |
 | [揭榜画面](http://127.0.0.1:4173/screen/resolve) | 逐题揭晓、名次动画和颁奖 |
 
-直播页可拖动窗口标题栏，点击或聚焦窗口会置顶。`1`、`2`、`3` 分别开关过题统计、提交队列和实时榜单，刷新页面恢复默认布局。
+维护分支的直播页可拖动标题栏，在三个固定槽位间交换窗口。松手前会高亮目标槽位。「聚焦」让单个窗口占满投屏工作区，「退出聚焦」或 `Esc` 会恢复分屏。也可按 `F` 聚焦当前选中的窗口。`1`、`2`、`3` 在分屏时分别开关过题统计、提交队列和实时榜单，在聚焦时用于切换窗口。 [投屏布局与快捷键](docs/live-board.md#投屏窗口与比赛进度)
 
 同机 OBS 使用「浏览器」来源，画布尺寸可先设为 `1920×1080`。赛中可从导播台复制[直播净画面](http://127.0.0.1:4173/screen/hud?clean=1)地址，赛后使用[揭榜净画面](http://127.0.0.1:4173/screen/resolve?clean=1)。同网设备只读投屏可在启动时加 `--lan-viewers`，再用导播电脑的局域网地址访问投屏页。
 
@@ -70,17 +72,23 @@ node live-board/server.mjs --reveal samples/logo-demo --reveal-mode ceremony --o
 
 ## 从源码构建
 
-直播可直接用 Node.js 启动。构建网页揭榜和桌面引擎还需要 Git、Python 3、`tar` 和 JDK 17+。项目锁定上游 ICPC Tools Resolver `v2.7.1470`。
+获取维护分支后，可以直接用 Node.js 启动直播导播台。要复现 v2.0.1 发行版，可将下面的分支名换成 `v2.0.1`。
 
 ```sh
-git clone --branch v2.0.1 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
+git clone --branch codex/resolver-v2.0.0 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
 cd icpc-resolver-zh
+node live-board/server.mjs --open
+```
+
+构建网页揭榜和桌面引擎需要 Git、Python 3、`tar` 和 JDK 17+。在源码目录执行以下命令，也适用于从 ZIP 解压获得的源码。项目锁定上游 ICPC Tools Resolver `v2.7.1470`。
+
+```sh
 git clone --branch v2.7.1470 --depth 1 https://github.com/icpctools/icpctools.git icpctools-upstream
 python3 build.py --unpacked
 node live-board/server.mjs --reveal demo --open
 ```
 
-使用源码 ZIP 时，从获取上游源码的命令开始。引擎默认输出到 `dist/ICPC-Resolver-ZH/`，可以用 `--resolver-home` 指定其他引擎目录。
+引擎默认输出到 `dist/ICPC-Resolver-ZH/`。启动时可用 `--resolver-home` 指定其他引擎目录。
 
 ```sh
 ICPC_TEST_RESOLVER_HOME=dist/ICPC-Resolver-ZH node --test live-board/test/*.test.mjs

@@ -52,15 +52,18 @@
       </div>
     </div>
     <main class="dashboard">
-      <section class="panel board" id="board-window" aria-labelledby="board-title" tabindex="-1" data-window>
+      <section class="panel board" id="board-window" aria-labelledby="board-title" tabindex="-1" data-window data-slot="main">
         <div class="panel-heading board-heading" data-window-title>
           <div><h2 id="board-title">实时榜单</h2><p id="team-count">等待队伍数据</p></div>
-          <div class="legend" aria-label="题格状态">
-            <span id="medal-legend" hidden><i class="medal-key"></i>奖牌席位</span>
-            <span id="solved-legend" hidden><i class="solved-key"></i>同色同过题数</span>
-            <span><i class="first"></i>首解</span><span><i class="accepted"></i>通过</span>
-            <span><i class="pending"></i>待判</span><span><i class="rejected"></i>未通过</span>
-            <span id="partial-legend" hidden><i class="partial"></i>部分得分</span>
+          <div class="window-heading-actions">
+            <div class="legend" aria-label="题格状态">
+              <span id="medal-legend" hidden><i class="medal-key"></i>奖牌席位</span>
+              <span id="solved-legend" hidden><i class="solved-key"></i>同色同过题数</span>
+              <span><i class="first"></i>首解</span><span><i class="accepted"></i>通过</span>
+              <span><i class="pending"></i>待判</span><span><i class="rejected"></i>未通过</span>
+              <span id="partial-legend" hidden><i class="partial"></i>部分得分</span>
+            </div>
+            <button class="window-focus" type="button" aria-label="聚焦实时榜单" aria-pressed="false">聚焦</button>
           </div>
         </div>
         <div class="board-grid" tabindex="0" role="region" aria-label="可滚动榜单">
@@ -80,8 +83,11 @@
         <ul id="award-recipients"></ul>
       </section>
       <div class="sidebar">
-        <section class="panel stats" id="stats-window" aria-labelledby="stats-title" tabindex="-1" data-window>
-          <div class="panel-heading" data-window-title><h2 id="stats-title">过题统计</h2></div>
+        <section class="panel stats" id="stats-window" aria-labelledby="stats-title" tabindex="-1" data-window data-slot="upper">
+          <div class="panel-heading" data-window-title>
+            <h2 id="stats-title">过题统计</h2>
+            <button class="window-focus" type="button" aria-label="聚焦过题统计" aria-pressed="false">聚焦</button>
+          </div>
           <div class="stats-content" tabindex="0" role="region" aria-label="可滚动的过题统计">
             <dl class="metrics">
               <div class="metric-primary"><dt>总过题</dt><dd id="total-solves">–</dd></div>
@@ -92,12 +98,21 @@
             <ul class="problem-chart" id="problem-chart" aria-label="各题过题队伍数量"></ul>
           </div>
         </section>
-        <section class="panel queue-panel" id="queue-window" aria-labelledby="queue-title" tabindex="-1" data-window>
-          <div class="panel-heading" data-window-title><h2 id="queue-title">提交队列</h2><span id="queue-mode"></span></div>
+        <section class="panel queue-panel" id="queue-window" aria-labelledby="queue-title" tabindex="-1" data-window data-slot="lower">
+          <div class="panel-heading" data-window-title>
+            <h2 id="queue-title">提交队列</h2>
+            <div class="window-heading-actions">
+              <span id="queue-mode"></span>
+              <button class="window-focus" type="button" aria-label="聚焦提交队列" aria-pressed="false">聚焦</button>
+            </div>
+          </div>
           <ul class="queue-list" id="queue" aria-label="公开提交" tabindex="0"></ul>
           <p class="empty" id="queue-empty">等待数据源</p>
         </section>
       </div>
+      <div class="dock-slot" data-slot="main" aria-hidden="true"><span></span></div>
+      <div class="dock-slot" data-slot="upper" aria-hidden="true"><span></span></div>
+      <div class="dock-slot" data-slot="lower" aria-hidden="true"><span></span></div>
     </main>
   </body>
 </html>
