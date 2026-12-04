@@ -31,9 +31,11 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile
 
+          source = Path('README.md').read_bytes()
           runtime = Path('README.runtime.md').read_bytes()
+          assert b'git clone --branch main ' in source and b'node live-board/server.mjs' not in source
           assert b'Start-Resolver.bat' in runtime and b'Start-Live-Board' not in runtime
-          assert runtime != Path('README.md').read_bytes()
+          assert b'git clone' not in runtime and source != runtime
           package = Path('dist/ICPC-Resolver-ZH-2.7.1470.zip')
           with ZipFile(package) as archive:
               root = 'ICPC-Resolver-ZH/'
