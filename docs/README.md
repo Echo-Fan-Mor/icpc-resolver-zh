@@ -67,4 +67,4 @@ python3 package_release.py v2.0.2 build/release dist/v2.0.2
 (cd dist/v2.0.2 && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-发布分支的推送会触发构建和测试。以 `发布 v2.x.y` 格式命名的提交，在 macOS、Windows 和 Linux 验收全部成功后创建对应的 GitHub Release。
+面向 `codex/maint/v2` 的 Pull Request 和该分支的推送都会触发构建和测试。正式发布时，用 `chore(release): v2.x.y` 作为 Squash merge 的提交标题，并提交对应的 `docs/releases/v2.x.y.md`。合并后，工作流会在 macOS、Windows 和 Linux 验收全部成功时创建对应的 GitHub Release。详见[维护流程](../CONTRIBUTING.md#发布)。

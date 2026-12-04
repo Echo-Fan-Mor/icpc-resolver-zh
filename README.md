@@ -72,7 +72,7 @@ node live-board/server.mjs --reveal samples/logo-demo --reveal-mode ceremony --o
 
 ## 从源码构建
 
-可以直接用 Node.js 启动 v2.0.2 的源码。若需跟进后续开发，可将下面的标签名换成维护分支 `codex/resolver-v2.0.0`。
+可以直接用 Node.js 启动 v2.0.2 的源码。若需跟进后续开发，可将下面的标签名换成维护分支 `codex/maint/v2`。
 
 ```sh
 git clone --branch v2.0.2 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
@@ -94,7 +94,7 @@ node live-board/server.mjs --reveal demo --open
 ICPC_TEST_RESOLVER_HOME=dist/ICPC-Resolver-ZH node --test live-board/test/*.test.mjs
 ```
 
-[构建参数、打包流程与 PowerShell 测试命令](docs/README.md#构建与测试) · [v2 维护分支](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/tree/codex/resolver-v2.0.0)
+[构建参数、打包流程与 PowerShell 测试命令](docs/README.md#构建与测试) · [v2 维护分支](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/tree/codex/maint/v2) · [参与维护](CONTRIBUTING.md)
 
 ## 项目结构
 
