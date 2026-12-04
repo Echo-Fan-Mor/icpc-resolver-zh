@@ -14,6 +14,8 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parent
+RUNTIME_README = ROOT / "README.runtime.md"
+RELEASE_SOURCE = ".release-source"
 VERSION = "2.7.1470"
 COMMIT = "202a278e61b850e0a9305c578e169efd62baf55b"
 MODULES = {
@@ -123,12 +125,14 @@ def build(upstream, workspace, app):
     compile_jar(workspace / "launcher", ROOT / "src", app / "launcher.jar",
                 "org.icpc.tools.resolver.zh.Launcher", dependencies)
     shutil.copy2(engine / "LICENSE", app / "LICENSE")
-    shutil.copy2(ROOT / "README.md", app / "README.md")
+    shutil.copy2(RUNTIME_README, app / "README.md")
     ignored = shutil.ignore_patterns(".DS_Store", "__pycache__", "*.pyc")
     shutil.copytree(ROOT / "samples", app / "samples", ignore=ignored)
     shutil.copytree(ROOT / "live-board", app / "live-board",
                     ignore=shutil.ignore_patterns("test", ".DS_Store", "__pycache__", "*.pyc"))
-    shutil.copytree(ROOT / "docs", app / "docs", ignore=ignored)
+    (app / "docs").mkdir()
+    for guide in ("live-board.md", "resolver-integration.md", "desktop.md"):
+        shutil.copy2(ROOT / "docs" / guide, app / "docs" / guide)
     for script_name in ("Start-Live-Board.bat", "Start-Live-Board.command", "Start-Resolver.bat", "启动滚榜.command"):
         script = ROOT / "scripts" / script_name
         destination = app / script.name
@@ -187,15 +191,24 @@ def windows_archive(workspace, portable):
     return Path(shutil.make_archive(str(workspace / zip_name), "zip", workspace, package.name))
 
 
-def source_archive(workspace, tag, revision=None):
+def source_archive(workspace, tag, revision):
     name = f"ICPC-Resolver-ZH-{tag}"
     staging = workspace / "source"
     staging.mkdir()
     archive = workspace / "source.tar"
-    run("git", "archive", "--format=tar", f"--prefix={name}/", "-o", archive, revision or f"refs/tags/{tag}")
+    run("git", "archive", "--format=tar", f"--prefix={name}/", "-o", archive, revision)
     run("tar", "-xf", archive, "-C", staging)
     # Repack with Python ZIP metadata to keep Chinese filenames readable in macOS unzip.
     return Path(shutil.make_archive(str(workspace / f"{name}-source"), "zip", staging, name))
+
+
+def clean_revision():
+    if not (ROOT / ".git").exists():
+        raise SystemExit("成套打包需要 Git 工作树。")
+    status = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=normal"], cwd=ROOT)
+    if status:
+        raise SystemExit("成套打包需要干净的 Git 工作树。请先提交变更。")
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 
 
 def install_directory(staged, target):
@@ -218,14 +231,31 @@ def main():
     parser.add_argument("--windows", action="store_true", help="打包 Windows x64 离线 ZIP，可在 macOS 上构建")
     parser.add_argument("--unpacked", action="store_true", help="生成可直接运行的 ICPC-Resolver-ZH 目录代替通用 ZIP")
     parser.add_argument("--source-archive", metavar="TAG", help="同时打包 Git 标签对应的完整源码 ZIP")
+    parser.add_argument("--for-release", action="store_true", help="在新输出目录记录成套运行包的 Git 来源")
     options = parser.parse_args()
-    if options.source_archive and not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", options.source_archive):
-        parser.error("--source-archive 需要形如 v1.0.1 的 Git 标签")
+    revision = None
+    if options.source_archive:
+        if not re.fullmatch(r"v2\.[0-9]+\.[0-9]+", options.source_archive):
+            parser.error("--source-archive 需要形如 v2.0.2 的 Git 标签")
+        revision = clean_revision()
+        tag_revision = subprocess.check_output(
+            ["git", "rev-parse", "--verify", f"refs/tags/{options.source_archive}^{{commit}}"], cwd=ROOT, text=True
+        ).strip()
+        if revision != tag_revision:
+            parser.error("请先检出 --source-archive 指定的标签，再构建运行包和源码包。")
+    if options.for_release:
+        if not (options.windows and options.mac_app) or options.unpacked:
+            parser.error("--for-release 需要 --windows 和 --mac-app，并生成便携 ZIP。")
+        revision = revision or clean_revision()
     dist = options.output_dir.resolve()
     dist.mkdir(parents=True, exist_ok=True)
+    if options.for_release and any(dist.iterdir()):
+        parser.error("--for-release 需要一个空的输出目录。")
+    release_source = dist / RELEASE_SOURCE
+    release_source.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix=".build-", dir=dist) as temp:
         workspace = Path(temp).resolve()
-        source = source_archive(workspace, options.source_archive) if options.source_archive else None
+        source = source_archive(workspace, options.source_archive, revision) if options.source_archive else None
         portable = workspace / "ICPC-Resolver-ZH"
         build(options.upstream.resolve(), workspace, portable)
         if options.mac_app:
@@ -249,6 +279,8 @@ def main():
             archive.replace(dist / archive.name)
         if source is not None:
             source.replace(dist / source.name)
+    if options.for_release:
+        release_source.write_text(revision + "\n", encoding="ascii")
 
 
 if __name__ == "__main__":

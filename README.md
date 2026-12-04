@@ -2,7 +2,9 @@
 
 在浏览器中连接比赛、核对数据并控制投屏。赛中直播展示实时榜单、过题统计和提交队列。赛后由同一个导播台逐题揭晓封榜提交、更新名次并播放颁奖。网页揭榜与配套桌面版共用 ICPC Tools Resolver 引擎。
 
-[下载 v2.0.2](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.2) · [版本说明](docs/releases/v2.0.2.md) · [快速上手](#快速上手) · [赛中直播](#赛中直播) · [赛后揭榜](#赛后揭榜) · [常见问题](#常见问题)
+`codex/maint/v2` 保存 v2 的导播台、网页揭榜和配套桌面引擎源码。当前正式发行是 `v2.0.2`，下面的下载链接和发行说明对应这个标签。源码构建示例使用当前维护分支。
+
+[下载 v2.0.2](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.2) · [版本说明](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/docs/releases/v2.0.2.md) · [快速上手](#快速上手) · [从源码构建](#从源码构建) · [运行包说明](README.runtime.md)
 
 v2.0.2 新增单窗口聚焦和固定槽位吸附。下载对应平台的运行包后，可直接从直播投屏页使用。
 
@@ -72,10 +74,10 @@ node live-board/server.mjs --reveal samples/logo-demo --reveal-mode ceremony --o
 
 ## 从源码构建
 
-可以直接用 Node.js 启动 v2.0.2 的源码。若需跟进后续开发，可将下面的标签名换成维护分支 `codex/maint/v2`。
+可以直接用 Node.js 从 v2 维护分支启动导播台。需要复现正式发行时，将 `--branch` 的值改为 `v2.0.2`，并使用该标签的文档。
 
 ```sh
-git clone --branch v2.0.2 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
+git clone --branch codex/maint/v2 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
 cd icpc-resolver-zh
 node live-board/server.mjs --open
 ```
@@ -105,6 +107,7 @@ ICPC_TEST_RESOLVER_HOME=dist/ICPC-Resolver-ZH node --test live-board/test/*.test
 | `patches/`、`translations/` | 上游 Resolver 补丁和中文资源 |
 | `scripts/`、`build.py`、`package_release.py` | 跨平台启动入口、编译和发行打包 |
 | `docs/`、`samples/` | 使用及构建文档、离线数据和校徽素材 |
+| `README.runtime.md` | 运行包解压后的使用说明，由构建脚本复制为包内 `README.md` |
 | `build/`、`dist/` | 本地构建缓存与产物 |
 
 [文档与模块索引](docs/README.md) · [样例选用指南](samples/README.md) · [问题反馈](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/issues)

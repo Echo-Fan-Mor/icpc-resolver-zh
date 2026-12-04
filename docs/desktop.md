@@ -1,6 +1,6 @@
 # 桌面滚榜与颁奖
 
-[返回文档索引](README.md) · [下载 v2.0.2](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.2)
+[返回使用入口](../README.md)
 
 ## 快速上手
 

@@ -46,7 +46,7 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           git clone --branch v2.7.1470 --depth 1 https://github.com/icpctools/icpctools.git icpctools-upstream
-          python3 build.py --mac-app --windows --output-dir build/v2-packages
+          python3 build.py --mac-app --windows --for-release --output-dir build/v2-packages
       - name: Collect release archives and verify checksums
         env:
           VERSION: ${{ steps.version.outputs.version }}
