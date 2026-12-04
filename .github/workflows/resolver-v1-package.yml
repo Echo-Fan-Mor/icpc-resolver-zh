@@ -1,0 +1,46 @@
+name: Resolver v1 build and runtime README
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the desktop package
+        run: |
+          git clone --branch v2.7.1470 --depth 1 https://github.com/icpctools/icpctools.git icpctools-upstream
+          python3 build.py
+      - name: Verify README and entry points in the ZIP
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          source = Path('README.md').read_bytes()
+          runtime = Path('README.runtime.md').read_bytes()
+          assert b'git clone --branch main ' in source and b'node live-board/server.mjs' not in source
+          assert b'Start-Resolver.bat' in runtime and b'Start-Live-Board' not in runtime
+          assert b'git clone' not in runtime and source != runtime
+          package = Path('dist/ICPC-Resolver-ZH-2.7.1470.zip')
+          with ZipFile(package) as archive:
+              root = 'ICPC-Resolver-ZH/'
+              assert archive.read(root + 'README.md') == runtime
+              for name in ('launcher.jar', 'Start-Resolver.bat', '启动滚榜.command'):
+                  assert root + name in archive.namelist(), name
+              assert root + 'live-board/server.mjs' not in archive.namelist()
+          PY
