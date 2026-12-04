@@ -2,9 +2,9 @@
 
 在浏览器中连接比赛、核对数据并控制投屏。赛中直播展示实时榜单、过题统计和提交队列。赛后由同一个导播台逐题揭晓封榜提交、更新名次并播放颁奖。网页揭榜与配套桌面版共用 ICPC Tools Resolver 引擎。
 
-[下载 v2.0.1](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.1) · [版本说明](docs/releases/v2.0.1.md) · [快速上手](#快速上手) · [赛中直播](#赛中直播) · [赛后揭榜](#赛后揭榜) · [常见问题](#常见问题)
+[下载 v2.0.2](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.2) · [版本说明](docs/releases/v2.0.2.md) · [快速上手](#快速上手) · [赛中直播](#赛中直播) · [赛后揭榜](#赛后揭榜) · [常见问题](#常见问题)
 
-下载区提供 v2.0.1 发行包。单窗口聚焦和固定槽位吸附可从当前维护分支体验。 [从维护分支启动](#从源码构建)
+v2.0.2 新增单窗口聚焦和固定槽位吸附。下载对应平台的运行包后，可直接从直播投屏页使用。
 
 ## 快速上手
 
@@ -12,9 +12,9 @@
 
 | 运行包 | 导播台启动方式 |
 | --- | --- |
-| [Windows x64](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-windows-x64.zip) | 双击 `Start-Live-Board.bat`。 |
-| [macOS Apple 芯片](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-macos-arm64.zip) | 双击 `Start-Live-Board.command`，并将它与 `ICPC 滚榜.app` 放在同一目录。 |
-| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-portable.zip) | 适用于 Linux、Intel Mac 等环境。Windows 双击 `Start-Live-Board.bat`，macOS 双击 `Start-Live-Board.command`，Linux 在解压目录运行 `sh Start-Live-Board.command`。 |
+| [Windows x64](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-windows-x64.zip) | 双击 `Start-Live-Board.bat`。 |
+| [macOS Apple 芯片](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-macos-arm64.zip) | 双击 `Start-Live-Board.command`，并将它与 `ICPC 滚榜.app` 放在同一目录。 |
+| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-portable.zip) | 适用于 Linux、Intel Mac 等环境。Windows 双击 `Start-Live-Board.bat`，macOS 双击 `Start-Live-Board.command`，Linux 在解压目录运行 `sh Start-Live-Board.command`。 |
 
 默认启动后会开播内置演练。在[本机导播台](http://127.0.0.1:4173/)点击「打开当前画面」，即可核对榜单、过题统计和提交队列。使用期间保留启动窗口，在该窗口按 `Ctrl+C` 可停止服务及比赛同步。
 
@@ -24,7 +24,7 @@
 node live-board/server.mjs --open
 ```
 
-[完整源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/ICPC-Resolver-ZH-v2.0.1-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/SHA256SUMS.txt) · [三校白底校徽](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.1/school-logos-white.zip) · [桌面版使用指南](docs/desktop.md)
+[完整源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/SHA256SUMS.txt) · [三校白底校徽](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/school-logos-white.zip) · [桌面版使用指南](docs/desktop.md)
 
 ## 赛中直播
 
@@ -52,7 +52,7 @@ node live-board/server.mjs --feed-file samples/event-feed.ndjson --open
 | [直播画面](http://127.0.0.1:4173/screen/hud) | 实时榜单、过题统计、提交队列和比赛进度 |
 | [揭榜画面](http://127.0.0.1:4173/screen/resolve) | 逐题揭晓、名次动画和颁奖 |
 
-维护分支的直播页可拖动标题栏，在三个固定槽位间交换窗口。松手前会高亮目标槽位。「聚焦」让单个窗口占满投屏工作区，「退出聚焦」或 `Esc` 会恢复分屏。也可按 `F` 聚焦当前选中的窗口。`1`、`2`、`3` 在分屏时分别开关过题统计、提交队列和实时榜单，在聚焦时用于切换窗口。 [投屏布局与快捷键](docs/live-board.md#投屏窗口与比赛进度)
+直播页可拖动标题栏，在三个固定槽位间交换窗口。松手前会高亮目标槽位。「聚焦」让单个窗口占满投屏工作区，「退出聚焦」或 `Esc` 会恢复分屏。也可按 `F` 聚焦当前选中的窗口。`1`、`2`、`3` 在分屏时分别开关过题统计、提交队列和实时榜单，在聚焦时用于切换窗口。 [投屏布局与快捷键](docs/live-board.md#投屏窗口与比赛进度)
 
 同机 OBS 使用「浏览器」来源，画布尺寸可先设为 `1920×1080`。赛中可从导播台复制[直播净画面](http://127.0.0.1:4173/screen/hud?clean=1)地址，赛后使用[揭榜净画面](http://127.0.0.1:4173/screen/resolve?clean=1)。同网设备只读投屏可在启动时加 `--lan-viewers`，再用导播电脑的局域网地址访问投屏页。
 
@@ -72,10 +72,10 @@ node live-board/server.mjs --reveal samples/logo-demo --reveal-mode ceremony --o
 
 ## 从源码构建
 
-获取维护分支后，可以直接用 Node.js 启动直播导播台。要复现 v2.0.1 发行版，可将下面的分支名换成 `v2.0.1`。
+可以直接用 Node.js 启动 v2.0.2 的源码。若需跟进后续开发，可将下面的标签名换成维护分支 `codex/resolver-v2.0.0`。
 
 ```sh
-git clone --branch codex/resolver-v2.0.0 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
+git clone --branch v2.0.2 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
 cd icpc-resolver-zh
 node live-board/server.mjs --open
 ```

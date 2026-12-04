@@ -1,6 +1,6 @@
 # 文档与项目结构
 
-[项目首页](../README.md) · [v2.0.1 正式发行](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.1)
+[项目首页](../README.md) · [v2.0.2 正式发行](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.2)
 
 ## 文档入口
 
@@ -36,7 +36,7 @@
 | `python3 build.py` | 通用便携 ZIP |
 | `python3 build.py --windows` | 通用便携 ZIP 和 Windows x64 离线 ZIP |
 | `python3 build.py --mac-app` | 通用便携 ZIP、macOS 应用包和同目录的 `Start-Live-Board.command`，须在 macOS 构建 |
-| `python3 build.py --source-archive v2.0.1` | 通用便携 ZIP 和指定 Git 标签的源码 ZIP |
+| `python3 build.py --source-archive v2.0.2` | 通用便携 ZIP 和指定 Git 标签的源码 ZIP |
 
 `--output-dir` 可选择其他产物目录。Windows 离线包首次构建会下载并校验 Java 和字体，缓存于 `build/windows-deps/`。[Temurin 25.0.5.1+2](https://github.com/adoptium/temurin25-binaries/releases/tag/jdk-25.0.5.1%2B2) · [Noto Sans CJK SC 2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004)
 
@@ -63,8 +63,8 @@ node --test live-board/test/reveal.test.mjs live-board/test/sources.test.mjs
 
 ```sh
 python3 build.py --windows --mac-app --output-dir build/release
-python3 package_release.py v2.0.1 build/release dist/v2.0.1
-(cd dist/v2.0.1 && shasum -a 256 -c SHA256SUMS.txt)
+python3 package_release.py v2.0.2 build/release dist/v2.0.2
+(cd dist/v2.0.2 && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-发布分支的每次推送会构建并测试。以 `发布 v2.0.1` 形式命名的推送，在 macOS、Windows 和 Linux 验收全部成功后创建对应的 GitHub Release。既有版本的标签与附件保留原样。
+发布分支的推送会触发构建和测试。以 `发布 v2.x.y` 格式命名的提交，在 macOS、Windows 和 Linux 验收全部成功后创建对应的 GitHub Release。
