@@ -1,6 +1,6 @@
 # 文档与项目结构
 
-[项目首页](../README.md) · [v2.0.2 正式发行](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.2)
+[项目首页](../README.md) · [v2.0.3 正式发行](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.3)
 
 ## 文档入口
 

@@ -2,11 +2,11 @@
 
 在浏览器中连接比赛、核对数据并控制投屏。赛中直播展示实时榜单、过题统计和提交队列。赛后由同一个导播台逐题揭晓封榜提交、更新名次并播放颁奖。网页揭榜与配套桌面版共用 ICPC Tools Resolver 引擎。
 
-`codex/maint/v2` 保存 v2 的导播台、网页揭榜和配套桌面引擎源码。当前正式发行是 `v2.0.2`，下面的下载链接和发行说明对应这个标签。源码构建示例使用当前维护分支。
+`codex/maint/v2` 保存 v2 的导播台、网页揭榜和配套桌面引擎源码。当前正式发行是 `v2.0.3`，下面的下载链接和发行说明对应这个标签。源码构建示例使用当前维护分支。
 
-[下载 v2.0.2](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.2) · [版本说明](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.2/docs/releases/v2.0.2.md) · [快速上手](#快速上手) · [从源码构建](#从源码构建) · [运行包说明](README.runtime.md)
+[下载 v2.0.3](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/tag/v2.0.3) · [版本说明](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/blob/v2.0.3/docs/releases/v2.0.3.md) · [快速上手](#快速上手) · [从源码构建](#从源码构建) · [运行包说明](README.runtime.md)
 
-v2.0.2 新增单窗口聚焦和固定槽位吸附。下载对应平台的运行包后，可直接从直播投屏页使用。
+v2.0.3 支持在导播台连接牛客比赛后查看逐条提交权限。榜单已有活动、公开列表暂无有效记录时，投屏保留待评测汇总。
 
 ## 快速上手
 
@@ -14,9 +14,9 @@ v2.0.2 新增单窗口聚焦和固定槽位吸附。下载对应平台的运行�
 
 | 运行包 | 导播台启动方式 |
 | --- | --- |
-| [Windows x64](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-windows-x64.zip) | 双击 `Start-Live-Board.bat`。 |
-| [macOS Apple 芯片](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-macos-arm64.zip) | 双击 `Start-Live-Board.command`，并将它与 `ICPC 滚榜.app` 放在同一目录。 |
-| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-portable.zip) | 适用于 Linux、Intel Mac 等环境。Windows 双击 `Start-Live-Board.bat`，macOS 双击 `Start-Live-Board.command`，Linux 在解压目录运行 `sh Start-Live-Board.command`。 |
+| [Windows x64](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.3/ICPC-Resolver-ZH-v2.0.3-windows-x64.zip) | 双击 `Start-Live-Board.bat`。 |
+| [macOS Apple 芯片](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.3/ICPC-Resolver-ZH-v2.0.3-macos-arm64.zip) | 双击 `Start-Live-Board.command`，并将它与 `ICPC 滚榜.app` 放在同一目录。 |
+| [通用便携包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.3/ICPC-Resolver-ZH-v2.0.3-portable.zip) | 适用于 Linux、Intel Mac 等环境。Windows 双击 `Start-Live-Board.bat`，macOS 双击 `Start-Live-Board.command`，Linux 在解压目录运行 `sh Start-Live-Board.command`。 |
 
 默认启动后会开播内置演练。在[本机导播台](http://127.0.0.1:4173/)点击「打开当前画面」，即可核对榜单、过题统计和提交队列。使用期间保留启动窗口，在该窗口按 `Ctrl+C` 可停止服务及比赛同步。
 
@@ -26,7 +26,7 @@ v2.0.2 新增单窗口聚焦和固定槽位吸附。下载对应平台的运行�
 node live-board/server.mjs --open
 ```
 
-[完整源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/ICPC-Resolver-ZH-v2.0.2-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/SHA256SUMS.txt) · [三校白底校徽](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.2/school-logos-white.zip) · [桌面版使用指南](docs/desktop.md)
+[完整源码包](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.3/ICPC-Resolver-ZH-v2.0.3-source.zip) · [SHA-256 校验清单](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.3/SHA256SUMS.txt) · [三校白底校徽](https://github.com/Echo-Fan-Mor/icpc-resolver-zh/releases/download/v2.0.3/school-logos-white.zip) · [桌面版使用指南](docs/desktop.md)
 
 ## 赛中直播
 
@@ -74,7 +74,7 @@ node live-board/server.mjs --reveal samples/logo-demo --reveal-mode ceremony --o
 
 ## 从源码构建
 
-可以直接用 Node.js 从 v2 维护分支启动导播台。需要复现正式发行时，将 `--branch` 的值改为 `v2.0.2`，并使用该标签的文档。
+可以直接用 Node.js 从 v2 维护分支启动导播台。需要复现正式发行时，将 `--branch` 的值改为 `v2.0.3`，并使用该标签的文档。
 
 ```sh
 git clone --branch codex/maint/v2 --depth 1 https://github.com/Echo-Fan-Mor/icpc-resolver-zh.git
