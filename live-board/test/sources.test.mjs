@@ -145,7 +145,18 @@ test('牛客公开提交按真实 ID 和时间更新，限制访问时保留待�
     requests++;
     return { basicInfo: { contestId: 42, pageCurrent: 1 }, data: submissions };
   });
+  const saved = submissions.splice(0);
+  for (const invalid of [[], [null, { problemId: 999 }]]) {
+    submissions.splice(0, submissions.length, ...invalid);
+    const empty = await source.load();
+    assert.equal(empty.submissionAccess.state, 'unverified');
+    assert.match(empty.submissionAccess.message, /榜单已有提交活动/);
+    assert.equal(empty.queue.mode, 'summary');
+    assert.equal(empty.queue.entries[0].count, 1);
+  }
+  submissions.splice(0, submissions.length, ...saved);
   const before = await source.load();
+  assert.equal(before.submissionAccess.state, 'observed');
   assert.equal(before.queue.mode, 'submissions');
   assert.equal(before.queue.entries[0].id, '30');
   assert.equal(before.queue.entries.at(-1).status, 'pending');
@@ -168,14 +179,25 @@ test('牛客公开提交按真实 ID 和时间更新，限制访问时保留待�
   info.settingInfo.forceOnlyMyStatusFilter = false;
   info.settingInfo.needPassword = true;
   assert.equal((await source.load()).queue.mode, 'summary');
-  assert.equal(requests, 3);
+  assert.equal(requests, 5);
   info.settingInfo.needPassword = false;
   const unavailable = createNowcoderSource({ nowcoder: '42' }, async () => info, async (_id, number) => page(number), async () => {
     throw new Error('访问受限');
   });
   const fallback = await unavailable.load();
   assert.equal(fallback.queue.mode, 'summary');
-  assert.match(fallback.notice, /公开提交列表暂不可用/);
+  assert.match(fallback.submissionAccess.message, /公开提交列表暂不可用/);
+});
+
+test('公开比赛页无法读取时仍同步排名和待判汇总', async () => {
+  let requests = 0;
+  const source = createNowcoderSource({ nowcoder: '42' }, async () => { throw new Error('HTTP 503'); },
+    async (_id, page) => nowcoderPage(page), async () => { requests++; });
+  const data = await source.load();
+  assert.equal(data.submissionAccess.state, 'unknown');
+  assert.equal(data.queue.mode, 'summary');
+  assert.equal(data.totals.pending, 1);
+  assert.equal(requests, 0);
 });
 
 test('牛客逐条队列在冻结期内遮蔽封榜后的判决，解封恢复公开结果', async () => {
@@ -339,7 +361,7 @@ test('未开赛的牛客源显示赛前资料，榜单开放后自动就绪并�
   let phase = 'scheduled';
   t.mock.method(globalThis, 'fetch', async url => {
     if (!url.includes('real-time-rank-data')) {
-      return new Response(`<script>window.pageInfo = {"contestId":42,"name":"待开赛重现赛","startTime":${start},"endTime":${end}};</script>`);
+      return new Response(`<script>window.pageInfo = {"contestId":42,"name":"待开赛重现赛","startTime":${start},"endTime":${end},"settingInfo":{"forceOnlyMyStatusFilter":true}};</script>`);
     }
     if (phase !== 'open') return Response.json(replies[phase]);
     const page = nowcoderPage(Number(new URL(url).searchParams.get('page')));
@@ -359,6 +381,7 @@ test('未开赛的牛客源显示赛前资料，榜单开放后自动就绪并�
     const id = controller.connect({ kind: 'nowcoder', value: '42', interval: 5 });
     const candidate = await waiting.promise;
     assert.equal(candidate.contest.title, '待开赛重现赛');
+    assert.equal(candidate.submissionAccess.state, 'restricted');
     assert.equal(candidate.contest.startedAt, start);
     assert.equal(candidate.totals, null);
     assert.equal(candidate.error, null);

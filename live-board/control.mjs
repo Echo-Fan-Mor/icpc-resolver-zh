@@ -7,6 +7,7 @@ function describe(connection) {
   const { id, kind, value, health, error, updatedAt, data, preview, showRealNames, includeUnofficialInRanking } = connection;
   return {
     id, kind, value, health, error, updatedAt, showRealNames, includeUnofficialInRanking,
+    submissionAccess: connection.submissionAccess ?? null,
     contest: preview ?? data?.contest ?? null, totals: data?.totals ?? null, notice: data?.notice ?? null,
     revealReady: kind === 'feed-file' && data?.revealReady === true,
     teamCount: data?.rows.length ?? 0, problemCount: data?.problems.length ?? 0,
@@ -23,7 +24,7 @@ function openingPollDelay(startedAt, interval) {
 }
 
 export function publicData(data, showRealNames, includeUnofficialInRanking = false) {
-  const { notice, revealReady, ...board } = data;
+  const { notice, revealReady, submissionAccess, ...board } = data;
   const names = new Map();
   const rows = board.rows.map(({ id, rank, combinedRank, name, realName, organization, unofficial, solved, penaltyMinutes, cells }) => {
     const displayName = showRealNames ? nameOnly(realName) ?? fallbackName(name, id) : name;
@@ -59,7 +60,8 @@ export function createControl(onChange, makeSource = createSource) {
       if (signal.aborted) return;
       clearTimeout(deadline);
       const message = error instanceof Error ? error.message : String(error);
-      if (message === connection.error) return;
+      if (message === connection.error && error?.submissionAccess?.message === connection.submissionAccess?.message) return;
+      connection.submissionAccess = error?.submissionAccess;
       connection.health = 'stale';
       connection.error = message;
       onChange();
@@ -73,6 +75,7 @@ export function createControl(onChange, makeSource = createSource) {
       if (signal.aborted) return;
       clearTimeout(deadline);
       connection.data = data;
+      connection.submissionAccess = data.submissionAccess;
       connection.preview = null;
       connection.health = 'ready';
       connection.error = null;
@@ -93,6 +96,7 @@ export function createControl(onChange, makeSource = createSource) {
           if (signal.aborted) return;
           if (data.waitingForStart) {
             clearTimeout(deadline);
+            connection.submissionAccess = data.submissionAccess;
             connection.preview = data.contest;
             connection.health = 'waiting';
             connection.error = null;

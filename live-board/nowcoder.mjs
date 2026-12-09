@@ -64,13 +64,19 @@ export function createNowcoderSource({ nowcoder: id, title: fallbackTitle }, get
   let officialTitle;
   let schedule;
   return { async load(signal) {
-    const [data, info] = await Promise.all([
+    const [rank, metadata] = await Promise.allSettled([
       fetchNowcoder(id, undefined, (contest, page) => getPage(contest, page, signal)).catch(error => {
         if (error instanceof NowcoderNotStarted) return null;
         throw error;
       }),
-      getContestInfo(id, signal).catch(() => null),
+      getContestInfo(id, signal),
     ]);
+    const info = metadata.status === 'fulfilled' ? metadata.value : null;
+    const submissionAccess = inspectSubmissionSettings(info);
+    if (rank.status === 'rejected') {
+      throw Object.assign(new Error(rank.reason?.message ?? String(rank.reason)), { submissionAccess });
+    }
+    const data = rank.value;
     const title = text(typeof info === 'string' ? info : info?.name);
     if (title) officialTitle = title;
     if (count(info?.startTime) && count(info.endTime) && info.endTime > info.startTime) {
@@ -78,30 +84,50 @@ export function createNowcoderSource({ nowcoder: id, title: fallbackTitle }, get
     }
     const displayTitle = officialTitle || fallbackTitle || `牛客比赛 ${id}`;
     if (!data) {
-      return { waitingForStart: true, contest: { id: `nowcoder-${id}`, title: displayTitle,
+      return { waitingForStart: true, submissionAccess, contest: { id: `nowcoder-${id}`, title: displayTitle,
         startedAt: schedule?.startedAt ?? null, endedAt: schedule?.endedAt ?? null, phase: 'scheduled' } };
     }
     data.contest.title = displayTitle;
     data.notice = title ? null : officialTitle ? '比赛标题暂未更新，当前显示上次同步的标题' : '比赛标题暂不可用，当前显示备用标题';
+    data.submissionAccess = submissionAccess;
+    if (submissionAccess.state !== 'unverified') return data;
     const freeze = publicSubmissionFreeze(info, data.contest);
     if (freeze) {
       try {
         const page = await getSubmissions(id, signal);
-        data.queue = submissionQueue(id, page, data, freeze);
+        const queue = submissionQueue(id, page, data, freeze);
+        if (queue.entries.length) {
+          data.queue = queue;
+          data.submissionAccess = { state: 'observed', message: '已读到公开的逐条提交。' };
+        } else {
+          const activity = data.totals.attempts ? '榜单已有提交活动，' : '';
+          data.submissionAccess = { state: 'unverified', message: activity + '公开列表未返回有效的赛时提交，当前显示待评测汇总。' };
+        }
       } catch (error) {
         if (signal?.aborted) throw error;
-        data.notice = '公开提交列表暂不可用，队列显示待评测汇总';
+        data.submissionAccess = { state: 'unknown', message: '公开提交列表暂不可用，队列显示待评测汇总。' };
       }
+    } else {
+      data.submissionAccess = { state: 'unknown', message: '无法核对比赛时间或封榜设置，队列显示待评测汇总。' };
     }
     return data;
   } };
 }
 
-function publicSubmissionFreeze(info, contest) {
+function inspectSubmissionSettings(info) {
   const settings = info?.settingInfo;
-  if (!settings || info.startTime !== contest.startedAt || info.endTime !== contest.endedAt ||
-      info.rankingVisible === false || settings.needPassword || settings.submitOnlySelf ||
-      (settings.forceOnlyMyStatusFilter && contest.phase !== 'ended')) return null;
+  if (info?.rankingVisible === false || settings?.needPassword || settings?.submitOnlySelf || settings?.forceOnlyMyStatusFilter) {
+    return { state: 'restricted', message: '公开比赛设置已显示访问限制，跳过逐条提交读取。' };
+  }
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+    return { state: 'unknown', message: '无法从公开比赛页验证逐条提交权限。' };
+  }
+  return { state: 'unverified', message: '比赛设置未显示限制，尚未验证真实提交队列。' };
+}
+
+function publicSubmissionFreeze(info, contest) {
+  const settings = info.settingInfo;
+  if (info.startTime !== contest.startedAt || info.endTime !== contest.endedAt) return null;
   if (!settings.needRankFrozen) return { from: Infinity, through: Infinity };
   const duration = Number(settings.rankFrozenMillisecond);
   const after = Number(settings.rankEndFrozenMillisecond ?? 0);
@@ -116,6 +142,7 @@ function submissionQueue(id, page, data, freeze, now = Date.now()) {
   const labels = new Map(data.problems.map(problem => [problem.id, problem.label]));
   const submissions = new Map();
   for (const row of page.data) {
+    if (!row) continue;
     const { submissionId, userId, problemId, submitTime, userName, statusMessage } = row;
     const problem = labels.get(String(problemId));
     if (!problem || userId == null || submissionId == null || !count(submitTime) || submitTime < startedAt || submitTime >= endedAt) continue;

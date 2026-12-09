@@ -89,6 +89,8 @@ function render() {
   const starts = candidate?.contest?.startedAt;
   const schedule = starts > Date.now() ? `预计 ${displayStart.format(starts)} 开赛。` : '';
   note('connection-wait', waiting ? `${schedule}牛客榜单开放后将自动同步。` : '');
+  note('submission-access', candidate?.submissionAccess?.message);
+  note('air-submission-access', same ? '' : live?.submissionAccess?.message);
   note('title-notice', candidate?.notice);
   byId('candidate-metrics').hidden = !hasData;
   if (hasData) {
